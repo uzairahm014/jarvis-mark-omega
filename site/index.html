@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>J.A.R.V.I.S. MARK Ω — Your personal intelligence</title>
+<meta name="description" content="J.A.R.V.I.S. MARK Ω is an original Windows desktop AI assistant: voice, computer control, screen and webcam vision, a 3D reactor, background agents, research, memory, routines, plugins and private phone access.">
+<meta name="theme-color" content="#03070c">
+<meta property="og:title" content="J.A.R.V.I.S. MARK Ω">
+<meta property="og:description" content="Your personal intelligence. Your entire digital world. A real Windows desktop AI assistant.">
+<style>
+  :root {
+    --bg: #03070c; --panel: rgba(10, 24, 36, .72); --line: rgba(0, 212, 255, .22);
+    --cyan: #00d4ff; --ice: #9fe8ff; --text: #dcebf5; --muted: #7f9bb0; --amber: #ffb547;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif;
+    background-image:
+      radial-gradient(900px 500px at 50% -10%, rgba(0, 150, 200, .22), transparent 70%),
+      radial-gradient(700px 400px at 90% 10%, rgba(0, 212, 255, .08), transparent 70%),
+      linear-gradient(rgba(0, 212, 255, .035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 212, 255, .035) 1px, transparent 1px);
+    background-size: auto, auto, 44px 44px, 44px 44px;
+  }
+  a { color: var(--ice); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 22px; }
+  header.top { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; }
+  .brand { font-weight: 700; letter-spacing: .22em; font-size: 14px; color: var(--ice); }
+  .brand span { color: var(--cyan); }
+  nav a { margin-left: 18px; color: var(--muted); text-decoration: none; font-size: 14px; letter-spacing: .06em; }
+  nav a:hover { color: var(--cyan); }
+  .hero { display: grid; grid-template-columns: 1.2fr .8fr; gap: 34px; align-items: center; padding: 46px 0 40px; }
+  .kicker { color: var(--cyan); letter-spacing: .28em; font-size: 12px; text-transform: uppercase; }
+  h1 { font-size: clamp(34px, 5.4vw, 58px); line-height: 1.05; margin: 12px 0 16px; letter-spacing: .02em; }
+  h1 em { font-style: normal; color: var(--cyan); text-shadow: 0 0 26px rgba(0, 212, 255, .55); }
+  .tag { color: var(--ice); letter-spacing: .18em; font-size: 13px; text-transform: uppercase; }
+  .lead { color: #b5c9d8; max-width: 56ch; margin: 16px 0 26px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 9px; padding: 13px 20px; border-radius: 8px;
+    text-decoration: none; font-weight: 600; letter-spacing: .04em; border: 1px solid var(--line);
+    color: var(--text); background: rgba(0, 212, 255, .07); transition: .18s;
+  }
+  .btn.primary { background: linear-gradient(180deg, #00c4ef, #008fb8); color: #021018; border-color: #57e3ff; box-shadow: 0 0 26px rgba(0, 212, 255, .35); }
+  .btn:hover { transform: translateY(-1px); border-color: var(--cyan); box-shadow: 0 0 22px rgba(0, 212, 255, .28); }
+  .note { color: var(--muted); font-size: 13px; margin-top: 12px; }
+  /* reactor */
+  .reactor { position: relative; width: min(340px, 74vw); aspect-ratio: 1; margin: 0 auto; filter: drop-shadow(0 0 34px rgba(0, 212, 255, .35)); }
+  .ring { position: absolute; inset: 0; border-radius: 50%; border: 2px dashed rgba(0, 212, 255, .55); animation: spin 16s linear infinite; }
+  .ring.r2 { inset: 9%; border: 3px solid rgba(159, 232, 255, .3); border-top-color: var(--cyan); border-bottom-color: var(--cyan); animation: spin 7s linear infinite reverse; }
+  .ring.r3 { inset: 19%; border: 1px dotted rgba(0, 212, 255, .8); animation: spin 11s linear infinite; }
+  .ring.r4 { inset: 30%; border: 2px solid rgba(0, 212, 255, .22); border-left-color: var(--cyan); animation: spin 5s linear infinite reverse; }
+  .core {
+    position: absolute; inset: 38%; border-radius: 50%;
+    background: radial-gradient(circle at 45% 40%, #ffffff, #8ff0ff 22%, #00b4e6 55%, #00405c 100%);
+    box-shadow: 0 0 24px #ffffff, 0 0 70px var(--cyan), 0 0 130px rgba(0, 180, 230, .7);
+    animation: pulse 2.6s ease-in-out infinite;
+  }
+  .scan { position: absolute; inset: 6%; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0 78%, rgba(0, 212, 255, .35) 92%, transparent 100%); animation: spin 4.5s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 50% { transform: scale(.93); filter: brightness(1.25); } }
+  @media (prefers-reduced-motion: reduce) { .ring, .core, .scan { animation: none; } }
+  section { padding: 34px 0; }
+  h2 { font-size: 13px; letter-spacing: .26em; text-transform: uppercase; color: var(--cyan); margin: 0 0 18px; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 18px 16px;
+    backdrop-filter: blur(6px); position: relative; overflow: hidden;
+  }
+  .card::before { content: ""; position: absolute; left: 0; top: 0; width: 38px; height: 2px; background: var(--cyan); box-shadow: 0 0 12px var(--cyan); }
+  .card h3 { margin: 0 0 6px; font-size: 15px; letter-spacing: .05em; color: #eaf6ff; }
+  .card p { margin: 0; color: #a5bccb; font-size: 14px; }
+  .steps { counter-reset: s; display: grid; gap: 12px; }
+  .step { display: grid; grid-template-columns: 40px 1fr; gap: 14px; align-items: start; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .step::before { counter-increment: s; content: counter(s); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--cyan); color: var(--cyan); font-weight: 700; }
+  .step h3 { margin: 0 0 4px; font-size: 15px; }
+  .step p { margin: 0; color: #a5bccb; font-size: 14px; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+  code { background: rgba(0, 212, 255, .08); border: 1px solid rgba(0, 212, 255, .16); padding: 1px 6px; border-radius: 5px; color: #c9f2ff; }
+  pre { background: #050d15; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; color: #c9f2ff; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .warn { border-color: rgba(255, 181, 71, .35); }
+  .warn::before { background: var(--amber); box-shadow: 0 0 12px var(--amber); }
+  footer { border-top: 1px solid var(--line); margin-top: 26px; padding: 22px 0 40px; color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: space-between; }
+  @media (max-width: 820px) { .hero { grid-template-columns: 1fr; padding-top: 22px; } .reactor { width: 220px; } .two { grid-template-columns: 1fr; } nav { display: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">J.A.R.V.I.S. <span>MARK Ω</span></div>
+    <nav>
+      <a href="#download">Download</a>
+      <a href="#features">Features</a>
+      <a href="#phone">iPhone</a>
+      <a href="#source">Source</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <div>
+      <div class="kicker">Windows desktop AI assistant</div>
+      <h1>J.A.R.V.I.S. <em>MARK Ω</em></h1>
+      <div class="tag">Your personal intelligence. Your entire digital world.</div>
+      <p class="lead">A real assistant for your PC. It hears you, talks back, sees your screen and camera,
+        controls applications and files, researches the web, remembers, runs long background tasks — and
+        answers on your iPhone. Every control is connected to real code. No fake screens.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/uzairahm014/jarvis-mark-omega/releases/latest/download/JARVIS-MARK-OMEGA-win64.zip">⬇ Download for Windows (ZIP)</a>
+        <a class="btn" href="https://github.com/uzairahm014/jarvis-mark-omega">View source on GitHub</a>
+        <a class="btn" href="https://github.com/uzairahm014/jarvis-mark-omega/releases/latest">All releases</a>
+      </div>
+      <p class="note">Windows 11, 64-bit. Unzip and run <code>JARVIS-MARK-OMEGA.exe</code>. You need an AI provider key
+        (OpenAI, Gemini, Groq, OpenRouter, DeepSeek, Anthropic) or a local Ollama / LM Studio server.
+        Full source is included in the repository.</p>
+    </div>
+    <div class="reactor" aria-hidden="true">
+      <div class="scan"></div>
+      <div class="ring"></div>
+      <div class="ring r2"></div>
+      <div class="ring r3"></div>
+      <div class="ring r4"></div>
+      <div class="core"></div>
+    </div>
+  </div>
+
+  <section id="download">
+    <h2>Download &amp; install</h2>
+    <div class="steps">
+      <div class="step"><div><h3>Get the Windows build</h3><p>Press <strong>Download for Windows</strong>. GitHub Actions builds the exe from the source on every release tag and attaches it to the release.</p></div></div>
+      <div class="step"><div><h3>Unzip and start</h3><p>Extract the ZIP anywhere, then open <code>JARVIS-MARK-OMEGA.exe</code>. The setup wizard opens.</p></div></div>
+      <div class="step"><div><h3>Connect an AI provider</h3><p>Paste an API key in the wizard (or point it at a local Ollama / LM Studio server), test the connection, and finish.</p></div></div>
+      <div class="step"><div><h3>Talk to JARVIS</h3><p>Press the microphone button and say “Hey JARVIS, what is my system status?” — or type in the bottom bar.</p></div></div>
+    </div>
+    <pre>Prefer to run from source?
+git clone https://github.com/uzairahm014/jarvis-mark-omega
+cd jarvis-mark-omega
+powershell -ExecutionPolicy Bypass -File scripts\install.ps1
+scripts\run.ps1</pre>
+  </section>
+
+  <section id="features">
+    <h2>What it does</h2>
+    <div class="grid">
+      <div class="card"><h3>3D reactor</h3><p>An original WebGL reactor with rotating rings, particles and eight states: idle, listening, thinking, speaking, executing, warning, critical, sleep. It reacts to your real voice level.</p></div>
+      <div class="card"><h3>Real voice</h3><p>“Hey JARVIS” wake word, push-to-talk, speech recognition (local Whisper or cloud), natural voices, barge-in interruption and a live audio visualiser.</p></div>
+      <div class="card"><h3>Computer control</h3><p>Launch and focus apps, mouse and keyboard, clipboard, files, documents, PowerShell, browser, volume, media keys, notifications and startup entries — with approval rules.</p></div>
+      <div class="card"><h3>Vision</h3><p>Screen capture and AI analysis, live webcam preview, face detection and opt-in face recognition, hand gestures with landmarks, motion and tracking helpers.</p></div>
+      <div class="card"><h3>3D Earth</h3><p>A rotating globe with day and night textures, atmosphere, city markers, drag and zoom, place search, live weather and country facts. Ask: “Zoom into London”.</p></div>
+      <div class="card"><h3>Background agents</h3><p>Give a big job. JARVIS plans steps, uses tools, retries errors, logs progress, saves a report and survives restarts. Pause, resume or cancel any task.</p></div>
+      <div class="card"><h3>Deep research</h3><p>Real web search and reading, cited reports with findings, evidence and uncertainties. Saved as Markdown, PDF and DOCX.</p></div>
+      <div class="card"><h3>Memory</h3><p>A local SQLite memory with categories, importance, search, edit, delete and import/export. You own all of it.</p></div>
+      <div class="card"><h3>Routines</h3><p>Time, app, folder and system triggers with action lists, reminders and quiet hours. Build them in the Routines page or by voice.</p></div>
+      <div class="card"><h3>Plugins</h3><p>Install local plugins that run in their own process with a permission gate, logs and a simple SDK. Three examples included.</p></div>
+      <div class="card"><h3>Live telemetry</h3><p>Real CPU, RAM, disk, network and NVIDIA GPU readings, charts, top processes and alerts. Gaming mode reduces overhead.</p></div>
+      <div class="card"><h3>Private phone access</h3><p>A Safari-friendly dashboard on your PC with pairing, tokens, expiry and logs. Chat, watch tasks, check status, browse files, manage routines.</p></div>
+    </div>
+  </section>
+
+  <section id="phone">
+    <h2>iPhone — install as an app (PWA)</h2>
+    <div class="two">
+      <div class="card"><h3>No App Store, no IPA needed</h3><p>The iPhone interface is a web app served by your own PC. Open it in Safari, tap <strong>Share → Add to Home Screen</strong>, and it runs full-screen with a JARVIS icon, like a native app.</p></div>
+      <div class="card warn"><h3>Why there is no .ipa file</h3><p>An iOS app package (.ipa) must be built and signed with Apple's tools on a Mac, and needs an Apple Developer account for normal installation. This project is a Windows desktop app, so the real iPhone path is the installable web app. It is not signed and there is no App Store listing.</p></div>
+    </div>
+    <div class="steps" style="margin-top:14px">
+      <div class="step"><div><h3>Start the remote server on the PC</h3><p>Settings → Remote Access → turn it on → Start. A 6-digit pairing code appears.</p></div></div>
+      <div class="step"><div><h3>Reach your PC safely</h3><p>Install Tailscale on the PC and iPhone. On the PC run <code>tailscale serve</code> (or choose the 0.0.0.0 bind on a trusted network). Do not open a router port.</p></div></div>
+      <div class="step"><div><h3>Pair in Safari</h3><p>Open the address, enter the code, name the phone. Then Share → Add to Home Screen. The PC keeps working even when the phone is away.</p></div></div>
+    </div>
+  </section>
+
+  <section id="source">
+    <h2>Source, builds and docs</h2>
+    <div class="grid">
+      <div class="card"><h3>GitHub repository</h3><p><a href="https://github.com/uzairahm014/jarvis-mark-omega">github.com/uzairahm014/jarvis-mark-omega</a> — full source, tests, workflows and releases.</p></div>
+      <div class="card"><h3>Build workflows</h3><p>The Windows workflow runs the 63 tests, builds the exe and checks it before release. The site workflow publishes this page to GitHub Pages.</p></div>
+      <div class="card"><h3>Documentation</h3><p><a href="https://github.com/uzairahm014/jarvis-mark-omega#readme">README</a> · <a href="https://github.com/uzairahm014/jarvis-mark-omega/blob/main/docs/TROUBLESHOOTING.md">Troubleshooting</a> · <a href="https://github.com/uzairahm014/jarvis-mark-omega/blob/main/SECURITY.md">Security</a> · <a href="https://github.com/uzairahm014/jarvis-mark-omega/blob/main/docs/PLUGIN_SDK.md">Plugin SDK</a></p></div>
+      <div class="card"><h3>Vercel</h3><p>This same static page can be hosted on Vercel from the <code>site/</code> folder. See the repository's <code>docs/DEPLOYMENT.md</code>.</p></div>
+    </div>
+  </section>
+
+  <footer>
+    <div>J.A.R.V.I.S. MARK Ω — original implementation. Inspired by JARVIS-style assistant videos; no third-party code or branding is copied.</div>
+    <div><a href="https://github.com/uzairahm014/jarvis-mark-omega">GitHub</a> · <a href="https://github.com/uzairahm014/jarvis-mark-omega/blob/main/SECURITY.md">Security</a></div>
+  </footer>
+</div>
+</body>
+</html>

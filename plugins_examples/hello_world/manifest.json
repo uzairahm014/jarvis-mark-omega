@@ -1,0 +1,8 @@
+{
+  "name": "hello_world",
+  "version": "1.0.0",
+  "description": "Example plugin. Greets a person. Shows the plugin SDK contract.",
+  "entry": "plugin.py",
+  "permissions": [],
+  "config": {"greeting": "Systems online"}
+}

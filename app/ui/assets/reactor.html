@@ -1,0 +1,199 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html,body{margin:0;padding:0;width:100%;height:100%;background:transparent;overflow:hidden}
+  canvas{width:100%;height:100%;display:block;background:transparent}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(function(){
+  const canvas = document.getElementById('c');
+  const gl = canvas.getContext('webgl', {alpha:true, premultipliedAlpha:false, antialias:true});
+  if(!gl){ document.body.innerHTML = '<div style="color:#00d4ff;font:12px monospace;padding:20px">WebGL is not available.</div>'; return; }
+
+  const VS = `attribute vec2 aPos; void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }`;
+  const FS = `
+  precision highp float;
+  uniform vec2 uRes; uniform float uTime; uniform vec3 uColor; uniform vec3 uColor2;
+  uniform float uEnergy; uniform float uAudio; uniform float uSpeed; uniform float uScan;
+  uniform float uProgress; uniform float uAlpha;
+  const float PI = 3.14159265; const float TAU = 6.2831853;
+  float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float noise(vec2 p){
+    vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    float a = hash(i), b = hash(i + vec2(1.0, 0.0)), c = hash(i + vec2(0.0, 1.0)), d = hash(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  }
+  float fbm(vec2 p){ float v = 0.0, amp = 0.5; for(int i = 0; i < 5; i++){ v += amp * noise(p); p = p * 2.03 + vec2(17.0, 9.0); amp *= 0.5; } return v; }
+  void main(){
+    vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);
+    uv *= 2.0;
+    float r = length(uv);
+    float ang = atan(uv.y, uv.x);
+    float t = uTime;
+    vec3 col = vec3(0.0);
+    float pulse = 0.72 + 0.28 * sin(t * 3.0 + uSpeed * 2.0) + uEnergy * 0.35 + uAudio * 1.1;
+
+    // --- energy core ---
+    float coreR = 0.145 + uAudio * 0.035 + uEnergy * 0.012;
+    float core = smoothstep(coreR + 0.04, coreR - 0.025, r);
+    float plasma = fbm(vec2(cos(ang + t * 0.6) * 2.4, sin(ang + t * 0.6) * 2.4 + r * 9.0 - t * 0.9));
+    float plasma2 = fbm(uv * 6.0 + vec2(t * 0.5, -t * 0.35));
+    col += mix(uColor, uColor2, plasma) * core * (0.5 + 0.95 * plasma2) * pulse * 1.55;
+    col += uColor2 * core * core * 0.9 * pulse;
+    col += uColor * exp(-max(r - coreR, 0.0) * 9.0) * (0.26 + 0.35 * uEnergy + 0.6 * uAudio);
+
+    // hexagonal inner cage ticks
+    float cage = smoothstep(0.010, 0.0, abs(r - (coreR + 0.06)));
+    float cageSeg = step(0.35, fract((ang / TAU) * 48.0 + t * 0.15 * uSpeed));
+    col += uColor2 * cage * cageSeg * (0.35 + 0.4 * uEnergy);
+
+    // --- concentric mechanical rings ---
+    for(int i = 0; i < 6; i++){
+      float fi = float(i);
+      float R = 0.335 + fi * 0.112;
+      float w = 0.006 + 0.002 * mod(fi, 2.0);
+      float d = abs(r - R);
+      float band = exp(-(d * d) / (w * w));
+      float halo = exp(-d * 36.0) * 0.2;
+      float dir = (mod(fi, 2.0) < 0.5) ? 1.0 : -1.0;
+      float spin = t * (0.22 + 0.32 * uSpeed) * dir * (1.0 + fi * 0.22) + fi * 0.7;
+      float sectors = 5.0 + fi * 3.0;
+      float phase = fract((ang / TAU) * sectors + spin);
+      float arc = step(0.16, phase);
+      float marker = smoothstep(w * 2.2, w * 0.7, d) * step(0.84, phase);
+      float fine = smoothstep(w * 0.9, 0.0, d) * step(0.5, fract((ang / TAU) * 120.0 * dir + spin * 3.0)) * 0.35;
+      vec3 rc = (mod(fi, 3.0) < 0.5) ? uColor2 : uColor;
+      col += rc * (band * (0.34 + 0.6 * arc) + halo + marker * 0.95 + fine) * (0.5 + 0.5 * uEnergy);
+    }
+
+    // --- progress ring for EXECUTING ---
+    if(uProgress >= 0.0){
+      float Rp = 0.955;
+      float d = abs(r - Rp);
+      col += uColor * exp(-d * 70.0) * 0.16;
+      float pa = fract((PI * 0.5 - ang) / TAU);
+      float lit = step(pa, uProgress);
+      col += mix(uColor, uColor2, 0.3 + 0.7 * pa) * exp(-(d * d) / (0.00005)) * lit * 1.25;
+      float headA = PI * 0.5 - uProgress * TAU;
+      float hd = abs(sin((ang - headA) * 0.5));
+      col += uColor2 * exp(-hd * 120.0) * exp(-d * 14.0) * 0.9 * step(0.001, uProgress) * step(uProgress, 0.999);
+    }
+
+    // --- scanning beam ---
+    float sweepPos = t * uScan * 0.85;
+    float sweep = pow(max(0.0, cos(ang - sweepPos)), 46.0);
+    col += uColor2 * sweep * smoothstep(0.17, 0.3, r) * smoothstep(2.05, 1.2, r * 0.55) * (0.16 + 0.3 * uEnergy);
+
+    // --- particles ---
+    for(int i = 0; i < 3; i++){
+      float fi = float(i);
+      vec2 pc = vec2((ang / TAU + 0.5) * 150.0 + fi * 41.0, r * 74.0 - t * (3.6 + fi * 2.4) * uSpeed);
+      vec2 id = floor(pc);
+      vec2 f = fract(pc) - 0.5;
+      float h = hash(id + fi * 13.0);
+      if(h > 0.968){
+        float size = 0.08 + 0.17 * hash(id + 7.0);
+        float dotv = smoothstep(size, 0.0, length(f));
+        float fade = smoothstep(0.20, 0.32, r) * smoothstep(1.0, 0.86, r);
+        col += mix(uColor, uColor2, h) * dotv * fade * (0.35 + 0.4 * uEnergy + 0.35 * uAudio);
+      }
+    }
+
+    col *= smoothstep(1.16, 0.98, r) * 0.75 + 0.25 * smoothstep(1.3, 0.4, r);
+    float lum = clamp(max(col.r, max(col.g, col.b)) * uAlpha, 0.0, 1.0);
+    gl_FragColor = vec4(col * uAlpha, lum);
+  }`;
+
+  function compile(type, src){
+    const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+    if(!gl.getShaderParameter(sh, gl.COMPILE_STATUS)){ console.error(gl.getShaderInfoLog(sh)); return null; }
+    return sh;
+  }
+  const vs = compile(gl.VERTEX_SHADER, VS), fs = compile(gl.FRAGMENT_SHADER, FS);
+  const prog = gl.createProgram(); gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+  if(!gl.getProgramParameter(prog, gl.LINK_STATUS)){ console.error(gl.getProgramInfoLog(prog)); return; }
+  gl.useProgram(prog);
+  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'aPos');
+  gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.clearColor(0, 0, 0, 0);
+
+  const U = {};
+  ['uRes','uTime','uColor','uColor2','uEnergy','uAudio','uSpeed','uScan','uProgress','uAlpha'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+
+  const PALETTE = {
+    idle:      {c1:[0.00,0.55,0.86], c2:[0.36,0.88,1.00], energy:0.22, speed:0.45, scan:0.55, alpha:0.82, pulse:0.25},
+    listening: {c1:[0.00,0.80,1.00], c2:[0.62,0.96,1.00], energy:0.62, speed:1.35, scan:1.8,  alpha:1.00, pulse:1.00},
+    thinking:  {c1:[0.20,0.62,1.00], c2:[0.72,0.86,1.00], energy:0.95, speed:2.5,  scan:3.0,  alpha:1.00, pulse:0.45},
+    speaking:  {c1:[0.00,0.74,0.98], c2:[0.55,0.97,1.00], energy:0.80, speed:1.15, scan:1.2,  alpha:1.00, pulse:0.85},
+    executing: {c1:[0.00,0.86,0.74], c2:[0.55,1.00,0.92], energy:0.82, speed:1.9,  scan:1.5,  alpha:1.00, pulse:0.55},
+    warning:   {c1:[1.00,0.62,0.10], c2:[1.00,0.84,0.45], energy:0.65, speed:1.0,  scan:1.0,  alpha:1.00, pulse:0.60},
+    critical:  {c1:[1.00,0.18,0.24], c2:[1.00,0.55,0.55], energy:0.85, speed:1.8,  scan:1.4,  alpha:1.00, pulse:0.90},
+    sleep:     {c1:[0.05,0.22,0.34], c2:[0.15,0.40,0.55], energy:0.04, speed:0.12, scan:0.15, alpha:0.42, pulse:0.05}
+  };
+
+  let target = Object.assign({}, PALETTE.idle), cur = Object.assign({}, PALETTE.idle);
+  let audio = 0, audioTarget = 0, progress = -1, progressTarget = -1, state = 'idle';
+  let time = 0, last = performance.now();
+
+  function resize(){
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+    const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+    if(canvas.width !== w || canvas.height !== h){ canvas.width = w; canvas.height = h; }
+  }
+
+  function lerp(a, b, k){ return a + (b - a) * k; }
+  function mix3(a, b, k){ return [lerp(a[0],b[0],k), lerp(a[1],b[1],k), lerp(a[2],b[2],k)]; }
+
+  function frame(now){
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    const k = Math.min(1, dt * 4.5);
+    const pal = PALETTE[state] || PALETTE.idle;
+    Object.keys(pal).forEach(key => {
+      if(Array.isArray(pal[key])) cur[key] = mix3(cur[key], pal[key], k);
+      else cur[key] = lerp(cur[key], pal[key], k);
+    });
+    audio = lerp(audio, audioTarget, Math.min(1, dt * 12));
+    if(progressTarget >= 0) progress = lerp(progress, progressTarget, Math.min(1, dt * 3));
+    else progress = progressTarget;
+    if(state === 'speaking' && audioTarget === 0){
+      // Gentle activity when speaking audio has no measurable envelope (e.g. MP3 voices).
+      audio = Math.max(audio, 0.28 + 0.22 * Math.abs(Math.sin(now * 0.006) * Math.sin(now * 0.0023)));
+    }
+    time += dt * (0.6 + cur.speed * 0.55);
+    resize();
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform2f(U.uRes, canvas.width, canvas.height);
+    gl.uniform1f(U.uTime, time);
+    gl.uniform3f(U.uColor, cur.c1[0], cur.c1[1], cur.c1[2]);
+    gl.uniform3f(U.uColor2, cur.c2[0], cur.c2[1], cur.c2[2]);
+    gl.uniform1f(U.uEnergy, cur.energy);
+    gl.uniform1f(U.uAudio, audio);
+    gl.uniform1f(U.uSpeed, cur.speed);
+    gl.uniform1f(U.uScan, cur.scan);
+    gl.uniform1f(U.uProgress, progress);
+    gl.uniform1f(U.uAlpha, cur.alpha);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    requestAnimationFrame(frame);
+  }
+
+  window.jarvisReactor = {
+    setState: function(s){ if(PALETTE[s]) state = s; },
+    setAudio: function(v){ audioTarget = Math.max(0, Math.min(1, v)); },
+    setProgress: function(p){ progressTarget = (p === null || p === undefined) ? -1 : Math.max(0, Math.min(1, p)); if(progressTarget < 0) progress = -1; },
+    getState: function(){ return state; }
+  };
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

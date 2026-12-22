@@ -1,0 +1,8 @@
+{
+  "name": "weather_forecast",
+  "version": "1.0.0",
+  "description": "Example plugin. Live current weather for any place, using Open-Meteo (no API key needed).",
+  "entry": "plugin.py",
+  "permissions": ["browser.open"],
+  "config": {"default_place": "London"}
+}

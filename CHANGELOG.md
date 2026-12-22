@@ -1,0 +1,92 @@
+# Changelog
+
+All notable changes to J.A.R.V.I.S. MARK OMEGA.
+
+## 1.0.0 — 2026-12-22
+
+First complete build.
+
+### Packaging and publishing
+- Public GitHub repository with GitHub Actions workflows: Windows EXE build + self-checks +
+  release publishing on tags, GitHub Pages site deploy, and optional Vercel deploy.
+- Static site in `site/` (download page and install guide) with root `vercel.json`.
+- Packaged exe fixes: plugin worker runs as a second process of the frozen exe
+  (`--plugin-worker`), startup shortcut uses the exe path, plugin output is read as UTF-8.
+- Remote dashboard is an installable web app on iPhone: manifest with icon, apple-touch-icon and
+  home-screen meta tags; `/icon.png` is drawn on the PC, nothing external is loaded.
+- `docs/DEPLOYMENT.md`: GitHub, EXE, Pages, Vercel secrets and iPhone steps.
+
+### Foundation
+- PySide6 desktop application with dark cyan command-centre theme, resizable left / centre / right
+  layout, header strip, bottom voice bar, full-screen (F11), compact floating window and transparent
+  mini overlay.
+- JSON configuration (`config.json`) and separate secrets (`secrets.json`) in the user data folder.
+- SQLite database with conversations, messages, memories, tasks, routines, audit log, usage,
+  faces, plugins, plugin logs, remote devices, remote log, action history and reminders.
+- Event bus connecting backend services to the UI.
+- Permission manager with allow / ask / deny rules, confirmation dialogs, fail-closed behaviour and
+  an audit trail.
+
+### AI
+- Unified provider layer: OpenAI, OpenRouter, Groq, DeepSeek (OpenAI-compatible), Anthropic,
+  Google Gemini, Ollama, LM Studio, llama.cpp.
+- Role-based model routing (chat, fast, reasoning, vision, coding, research) with automatic
+  fallback, health checks, model listing, timeout handling and usage tracking.
+- 55 registered tools covering apps, input, files, documents, terminal, web, vision, memory,
+  routines, plugins, tasks and research.
+- Assistant with memory-aware system prompt, tool loop, plain streaming mode, regenerate, stop,
+  auto conversation titles and persistent history.
+
+### Voice
+- QtMultimedia capture at 16 kHz with energy VAD, pre-roll, utterance cut on silence and push-to-talk.
+- Speech recognition: local faster-whisper or cloud Whisper (Groq / OpenAI).
+- Speech synthesis: Windows SAPI voices (WAV with real envelope tracking) and edge-tts neural
+  voices.
+- Wake word matching with typo tolerance, follow-up window, barge-in interruption, quiet hours.
+- Audio visualiser driven by real microphone and speech envelope levels.
+
+### Computer control
+- Applications: list installed, launch by name/path/URL, close, focus window, list windows/processes.
+- Mouse and keyboard via pyautogui with clipboard fallback for Unicode text.
+- Files: search, recent files, create, write, read (txt/code/PDF/DOCX/XLSX/CSV), move, copy,
+  rename, delete, organise Downloads, find duplicates, snapshot folder.
+- Documents: write Markdown, TXT, DOCX and PDF; read PDF, DOCX, XLSX, CSV.
+- System: volume, media keys, brightness (WMI), notifications, startup entries, lock screen.
+- PowerShell runner with output capture and error reporting.
+- Browser: open URL, search, fetch/read pages, DuckDuckGo result parsing, downloads, tab shortcuts.
+
+### Vision
+- Screen capture, region and monitor capture, pixel-diff comparison, vision-model analysis.
+- Webcam stream thread, frame preview, face detection, opt-in LBPH face enrolment/recognition with
+  local templates and deletion.
+- Gesture engine: MediaPipe Hands (landmarks, palm, fist, thumb up/down, point, two fingers,
+  pinch, swipe) with OpenCV contour fallback; gestures drive UI actions.
+- Motion level and optical-flow point tracker helpers.
+
+### Visual system
+- Original WebGL reactor with plasma core, six mechanical rings, particles, scan beam, progress
+  ring and eight state palettes.
+- Earth page: WebGL textured globe with day/night shading, atmosphere, 35 city markers, drag/zoom,
+  Open-Meteo geocoding and weather, restcountries facts.
+- Live telemetry: CPU, RAM, disk, network, NVIDIA GPU, battery, top processes, active window,
+  sparklines and alerts.
+
+### Intelligence
+- Long-term memory with categories, importance, n-gram cosine search, import/export.
+- Persistent background agent: plan, execute with tools, retry, pause/resume/cancel, logs, saved
+  Markdown deliverable, restart recovery.
+- Deep research: query planning, multi-source gathering, cited report, citation verification,
+  save as Markdown/PDF/DOCX.
+- Routine scheduler: one-time, daily, interval, app-open, folder-change, system-threshold triggers;
+  actions; reminders; quiet hours.
+- Plugin system: three example plugins, install/uninstall, enable, config, isolated worker process,
+  permission gate, logs.
+
+### Remote
+- FastAPI private dashboard with mobile Safari page, pairing codes, hashed tokens, expiry, logs,
+  chat, status, tasks, routines, files, notifications.
+
+### Delivery
+- First-run setup wizard, Settings centre (AI, voice, vision, security, remote, system), diagnostics.
+- 62 automated tests.
+- Installer scripts (PowerShell setup, PyInstaller build, Inno Setup script), documentation set.

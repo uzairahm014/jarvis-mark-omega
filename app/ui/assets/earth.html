@@ -1,0 +1,358 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#01040a;color:#dcefff;font-family:"Segoe UI",system-ui,sans-serif}
+  #wrap{position:absolute;inset:0}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+  canvas:active{cursor:grabbing}
+  #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  .city{position:absolute;transform:translate(-50%,-50%);font-size:9px;letter-spacing:1px;color:#8fe9ff;text-shadow:0 0 6px rgba(0,212,255,.9);white-space:nowrap;pointer-events:auto;cursor:pointer}
+  .city::before{content:"";display:block;width:5px;height:5px;margin:0 auto 2px;border-radius:50%;background:#00d4ff;box-shadow:0 0 8px #00d4ff}
+  #ui{position:absolute;left:16px;top:16px;display:flex;gap:8px;z-index:5}
+  #ui input{background:rgba(6,18,28,.85);border:1px solid rgba(0,212,255,.35);color:#dcefff;border-radius:8px;padding:8px 12px;font-size:12px;outline:none;width:220px}
+  #ui button{background:rgba(0,212,255,.12);border:1px solid rgba(0,212,255,.5);color:#8fe9ff;border-radius:8px;padding:8px 14px;font-size:11px;letter-spacing:1.5px;cursor:pointer}
+  #ui button:hover{background:rgba(0,212,255,.25)}
+  #info{position:absolute;right:16px;top:16px;width:260px;background:rgba(5,16,26,.86);border:1px solid rgba(0,212,255,.25);border-radius:12px;padding:14px;z-index:5;backdrop-filter:blur(8px);font-size:12px;line-height:1.55}
+  #info h3{margin:0 0 6px;font-size:14px;color:#8fe9ff;letter-spacing:1px;font-weight:600}
+  #info .dim{color:#6f8da3;font-size:10px;letter-spacing:1px;text-transform:uppercase;margin-top:8px}
+  #info .big{font-size:24px;font-weight:600;color:#fff;margin:2px 0 2px}
+  #hint{position:absolute;left:16px;bottom:14px;font-size:10px;letter-spacing:1.5px;color:#4d6b80;text-transform:uppercase}
+  #status{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);font-size:10px;letter-spacing:1.5px;color:#8fe9ff;opacity:0;transition:opacity .3s}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c"></canvas>
+  <div id="labels"></div>
+  <div id="ui">
+    <input id="q" placeholder="Search a place (e.g. London)…" autocomplete="off">
+    <button id="go">LOCATE</button>
+    <button id="reset">RESET</button>
+  </div>
+  <div id="info">
+    <h3 id="place">EARTH</h3>
+    <div class="dim">Latitude / Longitude</div>
+    <div id="coords">—</div>
+    <div class="dim">Local weather (live)</div>
+    <div id="weather">Search for a place to load live weather.</div>
+    <div class="dim">Country</div>
+    <div id="country">—</div>
+  </div>
+  <div id="hint">Drag to rotate · Scroll to zoom · Right-drag to tilt</div>
+  <div id="status"></div>
+</div>
+<script>
+(function(){
+  const canvas = document.getElementById('c');
+  const gl = canvas.getContext('webgl', {alpha:false, antialias:true});
+  if(!gl){ document.getElementById('info').innerHTML = '<h3>WebGL unavailable</h3><div>Earth rendering needs WebGL.</div>'; return; }
+  const DEG = Math.PI / 180;
+
+  const CITIES = [
+    ['London',51.507,-0.128,'GB'],['New York',40.713,-74.006,'US'],['Tokyo',35.676,139.650,'JP'],
+    ['Paris',48.857,2.352,'FR'],['Berlin',52.520,13.405,'DE'],['Dubai',25.205,55.271,'AE'],
+    ['Singapore',1.352,103.820,'SG'],['Sydney',-33.868,151.209,'AU'],['Mumbai',19.076,72.878,'IN'],
+    ['Delhi',28.614,77.209,'IN'],['Shanghai',31.230,121.474,'CN'],['Beijing',39.904,116.407,'CN'],
+    ['Moscow',55.756,37.617,'RU'],['Istanbul',41.008,28.978,'TR'],['Cairo',30.044,31.236,'EG'],
+    ['Lagos',6.524,3.379,'NG'],['Johannesburg',-26.204,28.047,'ZA'],['Sao Paulo',-23.551,-46.633,'BR'],
+    ['Buenos Aires',-34.604,-58.382,'AR'],['Mexico City',19.433,-99.133,'MX'],['Toronto',43.653,-79.383,'CA'],
+    ['Los Angeles',34.052,-118.244,'US'],['Karachi',24.861,67.010,'PK'],['Lahore',31.520,74.359,'PK'],
+    ['Islamabad',33.684,73.048,'PK'],['Seoul',37.567,126.978,'KR'],['Bangkok',13.756,100.502,'TH'],
+    ['Jakarta',-6.208,106.846,'ID'],['Rome',41.903,12.496,'IT'],['Madrid',40.417,-3.704,'ES'],
+    ['Reykjavik',64.147,-21.943,'IS'],['Anchorage',61.218,-149.900,'US'],['Honolulu',21.307,-157.858,'US'],
+    ['Auckland',-36.849,174.763,'NZ'],['Nairobi',-1.292,36.822,'KE'],['Casablanca',33.573,-7.590,'MA']
+  ];
+
+  const VS = `
+  attribute vec3 aPos; attribute vec2 aUv;
+  uniform mat4 uModel; uniform mat4 uView; uniform mat4 uProj;
+  varying vec2 vUv; varying vec3 vNormal; varying vec3 vWorld;
+  void main(){
+    vec4 world = uModel * vec4(aPos, 1.0);
+    vWorld = world.xyz; vNormal = mat3(uModel) * aPos; vUv = aUv;
+    gl_Position = uProj * uView * world;
+  }`;
+  const FS = `
+  precision highp float;
+  uniform sampler2D uDay; uniform sampler2D uNight; uniform vec3 uSun;
+  varying vec2 vUv; varying vec3 vNormal; varying vec3 vWorld;
+  void main(){
+    vec3 n = normalize(vNormal);
+    float light = dot(n, normalize(uSun));
+    vec3 day = texture2D(uDay, vUv).rgb;
+    vec3 night = texture2D(uNight, vUv).rgb;
+    night = night * night * 2.2;
+    float dayMix = smoothstep(-0.12, 0.28, light);
+    vec3 col = day * (0.05 + 0.98 * max(light, 0.0));
+    col += day * 0.055 * (1.0 - dayMix);
+    col += night * (1.0 - dayMix) * 1.15;
+    vec3 viewDir = normalize(cameraPosition - vWorld);
+    float rim = pow(1.0 - max(dot(viewDir, n), 0.0), 3.0);
+    col += vec3(0.12, 0.5, 1.0) * rim * (0.22 + 0.75 * max(light + 0.25, 0.0));
+    gl_FragColor = vec4(col, 1.0);
+  }`;
+  // cameraPosition is injected by replacing the fragment shader header.
+  const FS_FINAL = 'precision highp float;\nuniform vec3 uCam;\n' + FS.replace('precision highp float;', '').replace('cameraPosition', 'uCam');
+
+  function compile(type, src){
+    const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+    if(!gl.getShaderParameter(sh, gl.COMPILE_STATUS)){ console.error(gl.getShaderInfoLog(sh)); return null; }
+    return sh;
+  }
+  const prog = gl.createProgram();
+  gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
+  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS_FINAL));
+  gl.linkProgram(prog);
+  if(!gl.getProgramParameter(prog, gl.LINK_STATUS)){ console.error(gl.getProgramInfoLog(prog)); return; }
+  gl.useProgram(prog);
+
+  // ---- sphere mesh ----
+  const SEG = 72, RING = 48;
+  const verts = [], uvs = [], idx = [];
+  for(let y = 0; y <= RING; y++){
+    const lat = Math.PI * (y / RING) - Math.PI / 2;
+    for(let x = 0; x <= SEG; x++){
+      const lon = 2 * Math.PI * (x / SEG) - Math.PI;
+      verts.push(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon) * -1.0);
+      uvs.push((lon + Math.PI) / (2 * Math.PI), 1.0 - (lat + Math.PI / 2) / Math.PI);
+    }
+  }
+  for(let y = 0; y < RING; y++){
+    for(let x = 0; x < SEG; x++){
+      const a = y * (SEG + 1) + x, b = a + SEG + 1;
+      idx.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  }
+  const vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+  const ubo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ubo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(uvs), gl.STATIC_DRAW);
+  const ibo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+  const aPos = gl.getAttribLocation(prog, 'aPos'), aUv = gl.getAttribLocation(prog, 'aUv');
+  gl.enableVertexAttribArray(aPos); gl.enableVertexAttribArray(aUv);
+
+  const U = {model: gl.getUniformLocation(prog, 'uModel'), view: gl.getUniformLocation(prog, 'uView'), proj: gl.getUniformLocation(prog, 'uProj'),
+             sun: gl.getUniformLocation(prog, 'uSun'), cam: gl.getUniformLocation(prog, 'uCam'),
+             day: gl.getUniformLocation(prog, 'uDay'), night: gl.getUniformLocation(prog, 'uNight')};
+
+  // ---- textures (procedural fallback if files are missing) ----
+  function makeFallback(day){
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = day ? '#06213a' : '#000000'; ctx.fillRect(0, 0, 512, 256);
+    ctx.fillStyle = day ? '#1d4d2a' : '#ffcc66';
+    for(let i = 0; i < 160; i++){
+      ctx.globalAlpha = day ? 0.55 : 0.8;
+      ctx.beginPath(); ctx.ellipse(Math.random()*512, Math.random()*256, 6+Math.random()*26, 4+Math.random()*16, Math.random()*3, 0, 7); ctx.fill();
+    }
+    return c;
+  }
+  function loadTexture(url, fallback){
+    const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, fallback);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    const img = new Image();
+    img.onload = function(){
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    };
+    img.src = url;
+    return tex;
+  }
+  const dayTex = loadTexture('earth_day.jpg', makeFallback(true));
+  const nightTex = loadTexture('earth_night.jpg', makeFallback(false));
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, dayTex); gl.uniform1i(U.day, 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, nightTex); gl.uniform1i(U.night, 1);
+
+  // ---- matrices (column-major) ----
+  function perspective(fov, aspect, near, far){
+    const f = 1 / Math.tan(fov / 2), nf = 1 / (near - far);
+    return new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0]);
+  }
+  function lookAt(eye, target, up){
+    let zx = eye[0]-target[0], zy = eye[1]-target[1], zz = eye[2]-target[2];
+    let zl = Math.hypot(zx,zy,zz); zx/=zl; zy/=zl; zz/=zl;
+    let xx = up[1]*zz - up[2]*zy, xy = up[2]*zx - up[0]*zz, xz = up[0]*zy - up[1]*zx;
+    let xl = Math.hypot(xx,xy,xz) || 1; xx/=xl; xy/=xl; xz/=xl;
+    let yx = zy*xz - zz*xy, yy = zz*xx - zx*xz, yz = zx*xy - zy*xx;
+    return new Float32Array([xx,yx,zx,0, xy,yy,zy,0, xz,yz,zz,0, -(xx*eye[0]+xy*eye[1]+xz*eye[2]), -(yx*eye[0]+yy*eye[1]+yz*eye[2]), -(zx*eye[0]+zy*eye[1]+zz*eye[2]), 1]);
+  }
+  function rotatePoint(p, yaw, pitch){
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    let x = p[0]*cy + p[2]*sy, z = -p[0]*sy + p[2]*cy, y = p[1];
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const y2 = y*cp - z*sp, z2 = y*sp + z*cp;
+    return [x, y2, z2];
+  }
+  function modelMatrix(yaw, pitch){
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    // R = Rx(pitch) * Ry(yaw)
+    return new Float32Array([
+      cy, sp*sy, -cp*sy, 0,
+      0, cp, sp, 0,
+      sy, -sp*cy, cp*cy, 0,
+      0, 0, 0, 1
+    ]);
+  }
+
+  // ---- view state ----
+  let yaw = 0.6, pitch = 0.35, dist = 2.9, targetYaw = 0.6, targetPitch = 0.35, targetDist = 2.9;
+  let dragging = false, lastX = 0, lastY = 0, autoRotate = true;
+
+  canvas.addEventListener('mousedown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; autoRotate = false; });
+  window.addEventListener('mouseup', () => dragging = false);
+  window.addEventListener('mousemove', e => {
+    if(!dragging) return;
+    const dx = e.clientX - lastX, dy = e.clientY - lastY; lastX = e.clientX; lastY = e.clientY;
+    targetYaw -= dx * 0.005; targetPitch = Math.max(-1.3, Math.min(1.3, targetPitch + dy * 0.005));
+  });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); targetDist = Math.max(1.35, Math.min(7.0, targetDist + e.deltaY * 0.0012)); autoRotate = false; }, {passive:false});
+  canvas.addEventListener('touchstart', e => { if(e.touches.length === 1){ dragging = true; lastX = e.touches[0].clientX; lastY = e.touches[0].clientY; autoRotate = false; } }, {passive:true});
+  canvas.addEventListener('touchend', () => dragging = false);
+  canvas.addEventListener('touchmove', e => {
+    if(!dragging || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - lastX, dy = e.touches[0].clientY - lastY;
+    lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
+    targetYaw -= dx * 0.006; targetPitch = Math.max(-1.3, Math.min(1.3, targetPitch + dy * 0.006));
+  }, {passive:true});
+
+  // ---- labels ----
+  const labelBox = document.getElementById('labels');
+  const markers = CITIES.map(city => {
+    const el = document.createElement('div'); el.className = 'city'; el.textContent = city[0];
+    el.addEventListener('click', () => focusCoords(city[1], city[2], city[0], city[3]));
+    labelBox.appendChild(el);
+    return {el, name: city[0], lat: city[1], lon: city[2], cc: city[3]};
+  });
+
+  function latLonToVec(lat, lon){
+    const la = lat * DEG, lo = lon * DEG;
+    return [Math.cos(la) * Math.cos(lo), Math.sin(la), -Math.cos(la) * Math.sin(lo)];
+  }
+
+  let W = 1, H = 1;
+  function resize(){
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(1, Math.floor(canvas.clientWidth * dpr)); H = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+    if(canvas.width !== W || canvas.height !== H){ canvas.width = W; canvas.height = H; }
+  }
+
+  function frame(now){
+    resize();
+    if(autoRotate) targetYaw += 0.0016;
+    yaw += (targetYaw - yaw) * 0.08; pitch += (targetPitch - pitch) * 0.08; dist += (targetDist - dist) * 0.08;
+    gl.viewport(0, 0, W, H);
+    gl.clearColor(0.004, 0.012, 0.028, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.useProgram(prog);
+
+    const aspect = W / H;
+    const eye = [0, 0, dist];
+    const proj = perspective(42 * DEG, aspect, 0.1, 50);
+    const view = lookAt(eye, [0, 0, 0], [0, 1, 0]);
+    const model = modelMatrix(yaw, pitch);
+    gl.uniformMatrix4fv(U.model, false, model); gl.uniformMatrix4fv(U.view, false, view); gl.uniformMatrix4fv(U.proj, false, proj);
+    const sun = [0.75, 0.35, 0.55]; gl.uniform3f(U.sun, sun[0], sun[1], sun[2]);
+    gl.uniform3f(U.cam, eye[0], eye[1], eye[2]);
+    gl.uniform1i(U.day, 0); gl.uniform1i(U.night, 1);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, ubo); gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+    gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_SHORT, 0);
+
+    // project markers
+    const f = 1 / Math.tan(42 * DEG / 2);
+    const cw = canvas.clientWidth, ch = canvas.clientHeight;
+    const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+    markers.forEach(m => {
+      const v = latLonToVec(m.lat, m.lon);
+      const rx = v[0] * Math.cos(yaw) + v[2] * Math.sin(yaw);
+      const rz = -v[0] * Math.sin(yaw) + v[2] * Math.cos(yaw);
+      const ry = v[1];
+      const ry2 = ry * cosP - rz * sinP, rz2 = ry * sinP + rz * cosP;
+      const depth = dist - rz2;
+      const camDot = (rx * 0 + ry2 * 0 + (dist - rz2) * 1) * 1 - (0 * rx + 0 * ry2 + dist * rz2) + 0;
+      // A point is visible when it faces the camera, i.e. its rotated z (toward camera) is positive.
+      const visible = rz2 > 0.02 && depth > 0.2;
+      if(!visible){ m.el.style.display = 'none'; return; }
+      const sx = (rx * f / aspect) / depth * 0.5 * cw + cw / 2;
+      const sy = -((ry2 * f) / depth) * 0.5 * cw + ch / 2;
+      m.el.style.left = sx + 'px'; m.el.style.top = sy + 'px'; m.el.style.display = 'block';
+      m.el.style.opacity = String(Math.min(1, 0.35 + rz2 * 2.2));
+    });
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // ---- search, weather and country data ----
+  const statusEl = document.getElementById('status');
+  function showStatus(text){ statusEl.textContent = text; statusEl.style.opacity = text ? '1' : '0'; if(text) setTimeout(() => { if(statusEl.textContent === text) statusEl.style.opacity = '0'; }, 3500); }
+  const WMO = {0:'Clear sky',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Depositing rime fog',51:'Light drizzle',53:'Drizzle',55:'Dense drizzle',61:'Slight rain',63:'Rain',65:'Heavy rain',71:'Slight snow',73:'Snow',75:'Heavy snow',80:'Rain showers',81:'Rain showers',82:'Violent rain showers',95:'Thunderstorm',96:'Thunderstorm with hail',99:'Thunderstorm with heavy hail'};
+
+  function focusCoords(lat, lon, name, cc){
+    targetYaw = -lon * DEG; targetPitch = Math.max(-0.6, Math.min(0.9, lat * DEG * 0.6)); targetDist = 2.45; autoRotate = false;
+    document.getElementById('place').textContent = (name || 'Location').toUpperCase();
+    document.getElementById('coords').textContent = Math.abs(lat).toFixed(3) + '° ' + (lat >= 0 ? 'N' : 'S') + ', ' + Math.abs(lon).toFixed(3) + '° ' + (lon >= 0 ? 'E' : 'W');
+    loadWeather(lat, lon);
+    loadCountry(cc);
+    showStatus('Located ' + (name || 'location'));
+  }
+
+  async function loadWeather(lat, lon){
+    const box = document.getElementById('weather');
+    box.textContent = 'Loading live weather…';
+    try{
+      const res = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon + '&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&timezone=auto');
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json(); const c = data.current || {};
+      const desc = WMO[c.weather_code] || 'Weather code ' + c.weather_code;
+      box.innerHTML = '<div class="big">' + (c.temperature_2m !== undefined ? c.temperature_2m + '°C' : '–') + '</div>' + desc + '<br>Humidity ' + (c.relative_humidity_2m ?? '–') + '% · Wind ' + (c.wind_speed_10m ?? '–') + ' km/h<div style="color:#4d6b80;font-size:10px;margin-top:4px">Source: Open-Meteo</div>';
+    }catch(e){ box.textContent = 'Live weather unavailable: ' + e.message; }
+  }
+  async function loadCountry(cc){
+    const box = document.getElementById('country');
+    if(!cc){ box.textContent = '—'; return; }
+    box.textContent = 'Loading…';
+    try{
+      const res = await fetch('https://restcountries.com/v3.1/alpha/' + cc + '?fields=name,capital,population,region');
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json(); const c = Array.isArray(data) ? data[0] : data;
+      box.innerHTML = (c.name && c.name.common ? c.name.common : cc) + (c.capital && c.capital[0] ? '<br>Capital: ' + c.capital[0] : '') + (c.population ? '<br>Population: ' + Number(c.population).toLocaleString() : '') + (c.region ? '<br>' + c.region : '');
+    }catch(e){ box.textContent = 'Country data unavailable.'; }
+  }
+
+  async function search(query){
+    if(!query.trim()) return;
+    showStatus('Searching…');
+    try{
+      const res = await fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(query) + '&count=1&language=en&format=json');
+      const data = await res.json();
+      if(!data.results || !data.results.length){ showStatus('No place found for "' + query + '"'); return; }
+      const r = data.results[0];
+      focusCoords(r.latitude, r.longitude, r.name + (r.country ? ', ' + r.country : ''), r.country_code);
+    }catch(e){ showStatus('Search failed: ' + e.message); }
+  }
+
+  document.getElementById('go').addEventListener('click', () => search(document.getElementById('q').value));
+  document.getElementById('q').addEventListener('keydown', e => { if(e.key === 'Enter') search(e.target.value); });
+  document.getElementById('reset').addEventListener('click', () => { targetYaw = 0.6; targetPitch = 0.35; targetDist = 2.9; autoRotate = true; document.getElementById('place').textContent = 'EARTH'; document.getElementById('coords').textContent = '—'; });
+
+  window.jarvisEarth = {
+    search: search,
+    focus: function(name){ search(name); },
+    focusCoords: focusCoords,
+    reset: function(){ targetYaw = 0.6; targetPitch = 0.35; targetDist = 2.9; autoRotate = true; }
+  };
+})();
+</script>
+</body>
+</html>

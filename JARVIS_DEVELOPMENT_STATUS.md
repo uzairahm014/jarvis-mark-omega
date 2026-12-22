@@ -1,0 +1,194 @@
+# J.A.R.V.I.S. MARK OMEGA — Development Status
+
+Last updated: 2026-12-22
+Version: 1.0.0
+Platform: Windows 11 (developed and verified on the target PC: Ryzen 9 9950X3D, RTX 5070 Ti, 32 GB RAM)
+
+## 1. Current project state
+
+The project is a working, testable desktop application. Every visible control is connected to a real
+service; there are no placeholder answers, fake telemetry values or simulation-only buttons. Features
+that need an API key, a camera, a microphone, internet or an optional package detect that fact and
+say so in the UI and in logs.
+
+- Python 3.12 virtual environment with all core and optional dependencies installed.
+- Application launches, builds the full command-centre window, starts telemetry, routines and
+  optional remote server, and shuts down cleanly.
+- Real-display verification: command centre page (live WebGL reactor, live RTX 5070 Ti telemetry,
+  conversation panel) and Earth page (textured WebGL globe, markers, live panels) were launched and
+  screenshotted. Off-screen verification: all eight pages render and save screenshots.
+- Setup wizard verified headlessly through all six pages to FINISH.
+- Automated test suite: **63 tests, all passing** (see section 5).
+
+Data folder: `%USERPROFILE%\.jarvis_mark_omega` (config.json, secrets.json, jarvis.db, screenshots,
+tts cache, faces, models, tasks, reports).
+
+## 2. Implemented features (by phase)
+
+### Phase 1 — Foundation: complete
+- PySide6 app entry (`app/main.py`, `run_jarvis.pyw`), service bootstrap (`app/bootstrap.py`).
+- JSON settings with defaults migration and separate secrets file; `JARVIS_HOME` override.
+- SQLite database (14 tables incl. conversations, memories, tasks, routines, audit_log, usage,
+  faces, plugins, remote_devices/remote_log, action_history, reminders).
+- AI providers: OpenAI, OpenRouter, Groq, DeepSeek, Ollama, LM Studio, llama.cpp (OpenAI-compatible
+  adapter), Anthropic (Messages API), Google Gemini. Streaming, tool calling, health checks, model
+  listing, role routing, automatic fallback, usage/token tracking.
+- Assistant: system prompt with date, live model info and relevant memories; tool loop with
+  iteration limit; plain streaming mode; auto titles; regenerate; stop; persistent conversations.
+
+### Phase 2 — Voice: complete (with optional dependencies)
+- 16 kHz capture with energy VAD, pre-roll, silence cut, push-to-talk flush.
+- Local speech recognition (faster-whisper, lazy model download) and cloud Whisper (Groq/OpenAI).
+- TTS: Windows SAPI (WAV, real envelope for visualiser) and edge-tts neural voices (MP3).
+- Wake word "Hey JARVIS" with typo tolerance, follow-up window, barge-in interruption, quiet hours.
+- Audio visualiser from real input/output levels; reactor audio reactivity.
+- Settings: devices, engine choices, voice list, rate, volume, VAD threshold, silence length.
+
+### Phase 3 — Computer control: complete
+- Applications: Start Menu scan, fuzzy match, launch by name/path/URL/executable/shell, close with
+  approval, focus window, list windows/processes.
+- 55 registered tools (list in section 3).
+- Files, documents, terminal, browser, system volume/media/brightness/notifications/startup/lock.
+- Permission gate on every sensitive operation; confirmation dialog; audit log; action history.
+- Result verification: tools check their own outcomes (file exists, window focused, process exited,
+  command exit code).
+
+### Phase 4 — Vision: complete with noted limits
+- Screen capture (all screens / region / monitor), diff, active window, vision-model analysis.
+- Webcam stream thread, live preview with overlays, capture; "look through webcam" tool.
+- Face detection (Haar) + opt-in enrolment/recognition (LBPH, local templates, deletion, retrain).
+- Gestures: MediaPipe Hands (landmarks, open palm, fist, thumb up/down, point, two fingers, pinch,
+  swipe left/right, finger gun, pinky) with OpenCV contour fallback; confidence threshold and
+  temporal smoothing; gesture → action mapping; preview overlays.
+- Motion level and optical-flow tracker helpers (`vision/tracking.py`).
+
+### Phase 5 — Visual system: complete
+- Original WebGL reactor (plasma core, six rings, particles, scan beam, progress ring, 8 states,
+  audio level, alpha/opacity, palette interpolation).
+- WebGL Earth: NASA day/night textures, atmosphere rim, 35 city markers with click-to-focus,
+  drag/rotate/tilt, zoom, touch, search, live Open-Meteo weather, restcountries facts.
+- Telemetry right panel with bars, sparklines, GPU name/temp/VRAM, top processes, active window,
+  alerts; gaming mode.
+
+### Phase 6 — Intelligence: complete
+- Memory CRUD, categories, importance, semantic-style search, relevant-for-context selection,
+  import/export, conversation search.
+- Agent engine: planning (JSON), tool execution per step, retry, pause/resume/cancel, concurrent
+  tasks, persistent state, restart recovery to paused, logs, saved Markdown output, memory note.
+- Research engine: query planning, DuckDuckGo search, page fetch/extract, cited report,
+  verification, Markdown/PDF/DOCX saving.
+- Routines: 6 trigger types, actions, enable/disable, run-now, delete, reminders, quiet hours.
+- Plugins: manifests, install/uninstall, enable/disable, config, logs, isolated subprocess worker,
+  permission pre-check, 60 s timeout; examples: hello_world, system_report, weather_forecast.
+- UI pages: Tasks, Memory, Routines, Plugins, Vision, Earth, Settings.
+
+### Phase 7 — Remote access: complete
+- FastAPI server with mobile page, pairing, hashed tokens, expiry, logging, chat, status, tasks
+  control, routines, home-folder file listing, notifications, unpair.
+- Settings tab with bind options, port, pairing code, device list, revoke, logs.
+
+### Phase 8 — Polish and delivery: complete
+- Setup wizard (6 pages) with live provider test and system test.
+- Settings centre (AI, Voice, Vision, Security, Remote, System & Appearance, diagnostics, startup).
+- Compact window and transparent mini overlay; F11 full-screen; gaming mode; tray icon.
+- Installer: `scripts/install.ps1`, `scripts/run.ps1`, `installer/build_exe.ps1`,
+  `installer/JARVIS-MARK-OMEGA-Setup.iss`.
+- Docs: README, SECURITY, CHANGELOG, troubleshooting, plugin SDK, attribution, routines example.
+
+## 3. Tool inventory (55)
+
+apps: open_app, close_app, focus_window, list_windows, list_installed_apps, list_running_apps
+web: open_url, web_search, read_webpage, download_file, browser_tab
+input: mouse_move, mouse_click, mouse_scroll, mouse_drag, type_text, press_key, hotkey, clipboard
+files: search_files, recent_files, read_file, write_file, write_document, create_folder, move_file,
+copy_file, rename_file, delete_file, organise_downloads, find_duplicates
+system: system_volume, media_control, brightness, notify, startup_apps, lock_screen, run_command,
+get_system_status
+memory: memory_save, memory_search, memory_list, memory_delete
+vision: look_at_screen, look_through_webcam, camera_control
+agent/research: start_agent_task, research_topic, list_tasks, control_task
+automation: create_routine, list_routines, set_reminder
+plugins: plugin_list, plugin_run
+
+## 4. Missing, partial or limited (honest list)
+
+| Item | State | Notes |
+|---|---|---|
+| Local OCR / object detection / body pose | Not implemented | Screen and webcam understanding use the configured vision AI model instead. `vision/tracking.py` provides motion and optical-flow only. |
+| Windows UI Automation tree | Not implemented | App/window control uses Win32 window APIs, process APIs and pyautogui fallback. |
+| Browser tab/page automation | Partial | Open, search, read pages, download, tab shortcuts via keys. No DOM-level form filler or tab enumeration. |
+| Gesture calibration UI | Partial | Threshold control + live landmarks and recognised-gesture display; no guided per-user calibration wizard. |
+| Saved projects view | Partial | Conversations, memories (category "project") and tasks are saved; the left panel has conversations and recent tasks but no separate "projects" section. |
+| Conversation search UI | Partial | `memory.search_conversations()` exists; the left panel filters nothing yet (search is API-level). |
+| Conversation export UI | Partial | `export_conversation(markdown/json)` exists; no export button yet. |
+| Attachments / image upload in chat | Not implemented | Image analysis is done through screen/webcam tools; chat is text-only. |
+| Face activation rules | Partial | Known faces raise a recognition event and activity note; there is no rule editor for per-person activation actions. |
+| Cloud speech: other STT vendors | Not implemented | Groq and OpenAI Whisper only (OpenAI-compatible). |
+| Remote: TLS | Not built in | Use Tailscale Serve or a private tailnet. |
+| Remote: notifications list/files push | Partial | Phone can send notifications to PC; PC tasks/status polled; no push notifications to the phone. |
+| Plugin marketplace listing | Local only | Install from local folder; no remote marketplace catalogue. |
+| Media "playback position" | Not implemented | Play/pause/next/previous/stop via media keys; no position tracking. |
+| Coding assistant UI | Via agent/tools | Reads/writes code files, runs PowerShell/tests through tools; no dedicated code editor view. |
+| Auto updates | Not implemented | Re-run installer/build scripts to update. |
+| Calendar provider integration | Not implemented | Reminders + daily routines act as the organiser. |
+| PyInstaller / Inno Setup build | Scripts provided, not executed here | Building the exe needs PyInstaller download; Inno Setup is not installed on this PC. |
+| Black-box UI automation tests | Partial | Off-screen/real-display smoke scripts and headless wizard test exist; no full end-to-end interaction suite. |
+
+## 5. Testing results (executed)
+
+Command: `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider` (with `JARVIS_HOME` in temp)
+
+| Suite | Tests | Result |
+|---|---|---|
+| Settings, database, memory, semantic search | 6 | pass |
+| Permissions, computer tools, files/documents, monitoring, terminal | 11 | pass |
+| Providers, router fallback, OpenAI-compatible parsing, health | 8 | pass |
+| Assistant tool loop, streaming, regenerate, agent plan/pause/resume/cancel | 11 | pass |
+| Research, verification, routines, reminders, plugins | 15 | pass |
+| Wake word, speech helpers, TTS, remote auth/endpoints, UI imports/assets, wizard, tool inventory | 12 | pass |
+| **Total** | **63** | **all pass** |
+
+Manual/automated runtime checks executed:
+- `scripts/ui_smoke.py` (off-screen): 8 page screenshots saved, no exceptions.
+- `scripts/ui_real_smoke.py` and `scripts/earth_smoke.py` (real display, brief): reactor and Earth
+  render with WebGL; live GPU RTX 5070 Ti, CPU, RAM, disk, network and process data shown.
+- Setup wizard walked through all 6 pages to FINISH (headless), first-run flag updated.
+- Plugin examples executed in isolated workers (hello_world, system_report, custom echo, crash case).
+- Real Windows SAPI synthesis attempted when voices are installed (test skips when none present).
+
+Not verified on this machine:
+- A real end-to-end conversation against a live cloud provider (no API key configured here) and
+  against a local LLM server (Ollama/LM Studio not running). Provider HTTP code is covered by unit
+  tests with mocked transports. The first real conversation should be done by the user after adding
+  a key in the wizard/Settings.
+- Microphone-to-transcript with real speech (no controlled microphone input used in tests);
+  capture/VAD/ASR code paths are unit-covered only at the helper level.
+- Webcam capture with a physical camera (OpenCV installed, camera not exercised in tests).
+- PyInstaller executable and Inno Setup installer (scripts only).
+
+## 6. Known issues / caveats
+
+- `faster-whisper` and `edge-tts` need network on first use.
+- `edge-tts` playback has no real amplitude envelope (MP3 through QMediaPlayer); the reactor shows
+  a gentle speaking animation in that mode. SAPI playback uses the real WAV envelope.
+- Semantic memory search is n-gram cosine similarity, not embeddings. Exact wording or shared word
+  stems match best.
+- Tool-calling mode answers after tool calls complete (whole message); streaming is used when tools
+  are switched off.
+- Face recognition accuracy depends on lighting and enrolment samples.
+- Windows notifications create a toast per call via PowerShell (about 0.5 s each).
+- The agent's saved output goes to `<data folder>\tasks\`; research reports go to
+  `<data folder>\reports\`. Ask JARVIS to copy them to Documents if desired.
+
+## 7. Next development steps (recommended order)
+
+1. Add an optional embedding provider for memory (OpenAI/Gemini embeddings or a local model) while
+   keeping n-gram fallback.
+2. Attachments in chat (drag-and-drop images/documents into the conversation view).
+3. Conversation search box + export button in the left panel; saved "projects" grouping.
+4. Dedicated OCR (Tesseract or Windows OCR) for offline screen text reading.
+5. Guided gesture calibration and per-person face activation rules.
+6. Browser automation via CDP/Playwright for DOM-level forms and tabs.
+7. Windows toast through a faster native path (winrt or Windows App SDK).
+8. Build and sign the PyInstaller executable + Inno Setup installer in CI, and test on a clean VM.
+9. macOS/Linux adapters for voice/system/computer modules (interfaces are already isolated).

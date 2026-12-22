@@ -1,0 +1,165 @@
+"""Compact floating assistant and a transparent mini overlay for gaming/working."""
+from __future__ import annotations
+
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget)
+
+from .widgets import ReactorView
+
+
+class _FloatingBase(QWidget):
+    def __init__(self, ctx, parent=None):
+        super().__init__(parent, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint)
+        self.ctx = ctx
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self._drag = None
+        self.state = "idle"
+
+    def set_reactor_state(self, state: str) -> None:
+        self.state = state
+        try:
+            self.reactor.set_state(state)
+        except Exception:
+            pass
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._drag = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
+            event.accept()
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._drag is not None and event.buttons() & Qt.MouseButton.LeftButton:
+            self.move(event.globalPosition().toPoint() - self._drag)
+            event.accept()
+
+    def mouseReleaseEvent(self, event) -> None:
+        self._drag = None
+
+
+class CompactWindow(_FloatingBase):
+    def __init__(self, ctx, open_main, parent=None):
+        super().__init__(ctx, parent)
+        self.open_main = open_main
+        self.setFixedSize(470, 250)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        panel = QFrame()
+        panel.setObjectName("Panel")
+        panel.setStyleSheet("QFrame#Panel{background-color: rgba(6,16,26,0.94); border: 1px solid rgba(0,212,255,0.4); border-radius: 14px;}")
+        outer.addWidget(panel)
+        lay = QHBoxLayout(panel)
+        lay.setContentsMargins(10, 10, 12, 10)
+        self.reactor = ReactorView(min_size=(220, 220))
+        self.reactor.setFixedSize(226, 226)
+        lay.addWidget(self.reactor)
+        right = QVBoxLayout()
+        right.setSpacing(6)
+        header = QHBoxLayout()
+        title = QLabel("J.A.R.V.I.S.  Ω")
+        title.setStyleSheet("font-size: 12px; font-weight: 700; letter-spacing: 3px; color: #8fe9ff;")
+        header.addWidget(title)
+        header.addStretch(1)
+        open_btn = QPushButton("OPEN")
+        open_btn.setStyleSheet("QPushButton{font-size:9px;padding:3px 8px;letter-spacing:1px;}")
+        open_btn.clicked.connect(self.open_main)
+        close_btn = QPushButton("×")
+        close_btn.setStyleSheet("QPushButton{font-size:13px;padding:1px 7px;border-radius:6px;}")
+        close_btn.clicked.connect(self.hide)
+        header.addWidget(open_btn)
+        header.addWidget(close_btn)
+        right.addLayout(header)
+        self.state_label = QLabel("● STANDBY")
+        self.state_label.setObjectName("StateChip")
+        self.state_label.setMaximumWidth(130)
+        right.addWidget(self.state_label)
+        self.activity = QLabel("Awaiting your command.")
+        self.activity.setWordWrap(True)
+        self.activity.setStyleSheet("color:#8fe9ff; font-size: 11px;")
+        right.addWidget(self.activity, 1)
+        self.reply = QLabel("")
+        self.reply.setWordWrap(True)
+        self.reply.setMaximumHeight(70)
+        self.reply.setStyleSheet("color:#dcefff; font-size: 11px;")
+        right.addWidget(self.reply)
+        self.input = QLineEdit()
+        self.input.setObjectName("ChatInput")
+        self.input.setPlaceholderText("Command JARVIS…")
+        self.input.setStyleSheet("QLineEdit{font-size:12px;padding:6px 12px;border-radius:12px;}")
+        self.input.returnPressed.connect(self._send)
+        right.addWidget(self.input)
+        lay.addLayout(right, 1)
+
+    def _send(self) -> None:
+        text = self.input.text().strip()
+        if not text:
+            return
+        self.input.clear()
+        self.reply.setText("Thinking…")
+        self.ctx.assistant.submit(text, source="ui")
+
+    def on_state(self, state: str) -> None:
+        self.set_reactor_state(state)
+        labels = {"idle": "STANDBY", "listening": "LISTENING", "thinking": "THINKING", "speaking": "SPEAKING",
+                  "executing": "EXECUTING", "warning": "WARNING", "critical": "CRITICAL", "sleep": "SLEEP"}
+        self.state_label.setText("● " + labels.get(state, state.upper()))
+
+    def on_activity(self, text: str) -> None:
+        self.activity.setText(text[:140])
+
+    def on_reply(self, text: str) -> None:
+        clean = " ".join(text.split())
+        self.reply.setText(clean[:260] + ("…" if len(clean) > 260 else ""))
+
+
+class MiniOverlay(_FloatingBase):
+    """Transparent, small, always-on-top overlay for gaming or focused work."""
+
+    def __init__(self, ctx, open_main, parent=None):
+        super().__init__(ctx, parent)
+        self.open_main = open_main
+        self.setFixedSize(390, 250)
+        self.opacity_value = float(ctx.settings.get("ui.overlay_opacity", 0.88))
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(10, 8, 10, 10)
+        lay.setSpacing(2)
+        header = QHBoxLayout()
+        self.state_label = QLabel("Ω STANDBY")
+        self.state_label.setStyleSheet("font-size: 9px; letter-spacing: 2px; color: #8fe9ff; background: transparent;")
+        header.addWidget(self.state_label)
+        header.addStretch(1)
+        open_btn = QPushButton("OPEN")
+        open_btn.setStyleSheet("QPushButton{font-size:8px;padding:2px 6px;background:rgba(0,212,255,0.15);border:1px solid rgba(0,212,255,0.4);color:#8fe9ff;border-radius:5px;}")
+        open_btn.clicked.connect(self.open_main)
+        close_btn = QPushButton("×")
+        close_btn.setStyleSheet("QPushButton{font-size:11px;padding:0px 6px;background:rgba(0,212,255,0.15);border:1px solid rgba(0,212,255,0.4);color:#8fe9ff;border-radius:5px;}")
+        close_btn.clicked.connect(self.hide)
+        header.addWidget(open_btn)
+        header.addWidget(close_btn)
+        lay.addLayout(header)
+        self.reactor = ReactorView(min_size=(180, 150))
+        self.reactor.setStyleSheet("background: transparent;")
+        lay.addWidget(self.reactor, 1)
+        self.reply = QLabel("Say or type a command.")
+        self.reply.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.reply.setWordWrap(True)
+        self.reply.setStyleSheet("color:#dcefff; font-size: 11px; background: transparent;")
+        self.reply.setMaximumHeight(46)
+        lay.addWidget(self.reply)
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        alpha = int(230 * max(0.2, min(1.0, self.opacity_value)))
+        painter.setBrush(QColor(4, 12, 20, alpha))
+        painter.setPen(QPen(QColor(0, 212, 255, 90), 1))
+        painter.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), 16, 16)
+        painter.end()
+
+    def on_state(self, state: str) -> None:
+        self.set_reactor_state(state)
+        self.state_label.setText("Ω " + state.upper())
+
+    def on_reply(self, text: str) -> None:
+        clean = " ".join(text.split())
+        self.reply.setText(clean[:120] + ("…" if len(clean) > 120 else ""))

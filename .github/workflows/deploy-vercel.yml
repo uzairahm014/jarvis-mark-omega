@@ -1,0 +1,54 @@
+name: Deploy site to Vercel
+
+# Runs only when the repository has the Vercel secrets set:
+#   VERCEL_TOKEN       - https://vercel.com/account/tokens
+#   VERCEL_ORG_ID      - Team/account id (from `vercel link` -> .vercel/project.json)
+#   VERCEL_PROJECT_ID  - Project id for the `jarvis-mark-omega` site project
+# Without the token this workflow finishes green and skips the deploy step.
+# Simpler alternative: import the repo at https://vercel.com/new with Root Directory = site
+# (Vercel then deploys on every push by itself).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "vercel.json"
+      - ".github/workflows/deploy-vercel.yml"
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Check Vercel secrets
+        id: check
+        shell: bash
+        run: |
+          if [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_PROJECT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Vercel secrets are not set. Skipping deploy. See docs/DEPLOYMENT.md." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Set up Node.js
+        if: steps.check.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Pull, build and deploy to Vercel (production)
+        if: steps.check.outputs.ready == 'true'
+        shell: bash
+        run: |
+          npx --yes vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest build --prod --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest deploy --prebuilt --prod --token="$VERCEL_TOKEN"

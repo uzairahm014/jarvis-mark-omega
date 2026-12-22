@@ -1,0 +1,59 @@
+{
+  "description": "Example JARVIS MARK OMEGA routines. Create these in the Routines page or ask JARVIS: 'create a routine that ...'. Trigger types: daily, once, interval, app, folder, system.",
+  "routines": [
+    {
+      "name": "Morning briefing",
+      "trigger": {"type": "daily", "time": "08:00"},
+      "actions": [
+        {"tool": "speak", "args": {"text": "Good morning, sir. Systems are online. Your briefing is ready."}},
+        {"tool": "notify", "args": {"title": "JARVIS", "message": "Morning briefing: check your tasks and calendar."}},
+        {"tool": "open_url", "args": {"url": "https://news.ycombinator.com"}}
+      ]
+    },
+    {
+      "name": "Project reminder at 18:00",
+      "trigger": {"type": "daily", "time": "18:00"},
+      "actions": [
+        {"tool": "notify", "args": {"title": "Project reminder", "message": "Time to review today's project progress."}},
+        {"tool": "speak", "args": {"text": "It is six o'clock. Remember to review your project."}}
+      ]
+    },
+    {
+      "name": "Work dashboard when the browser opens",
+      "trigger": {"type": "app", "process": "chrome"},
+      "actions": [
+        {"tool": "open_url", "args": {"url": "https://github.com/notifications"}},
+        {"tool": "speak", "args": {"text": "Your work dashboard is open."}}
+      ]
+    },
+    {
+      "name": "Night mode",
+      "trigger": {"type": "daily", "time": "23:00"},
+      "actions": [
+        {"tool": "speak", "args": {"text": "It is late. Switching to night mode."}},
+        {"tool": "lock_screen", "args": {}}
+      ]
+    },
+    {
+      "name": "Watch the Downloads folder",
+      "trigger": {"type": "folder", "path": "C:/Users/me/Downloads"},
+      "actions": [
+        {"tool": "notify", "args": {"title": "Downloads", "message": "A new file arrived in your Downloads folder."}}
+      ]
+    },
+    {
+      "name": "High CPU alert",
+      "trigger": {"type": "system", "metric": "cpu", "above": 95},
+      "actions": [
+        {"tool": "notify", "args": {"title": "Performance", "message": "CPU usage is above 95 percent."}}
+      ]
+    },
+    {
+      "name": "One-time background research",
+      "trigger": {"type": "once", "at": "2026-12-31T09:00"},
+      "actions": [
+        {"tool": "start_task", "args": {"objective": "Research the latest developments in local AI models and prepare a short report."}}
+      ]
+    }
+  ]
+}

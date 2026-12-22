@@ -1,0 +1,8 @@
+{
+  "name": "system_report",
+  "version": "1.0.0",
+  "description": "Example plugin. Reports live CPU, memory, disk and network figures for this PC.",
+  "entry": "plugin.py",
+  "permissions": [],
+  "config": {}
+}
