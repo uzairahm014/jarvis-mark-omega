@@ -57,7 +57,10 @@ The static site is in `site/index.html` (one file, no external scripts).
   URL: <https://uzairahm014.github.io/jarvis-mark-omega/>
   Enable once: repository Settings → Pages → Source = **GitHub Actions** (or run
   `gh api -X POST repos/uzairahm014/jarvis-mark-omega/pages -f build_type=workflow`).
-- **Vercel** (static hosting, gives `jarvis-mark-omega.vercel.app`):
+- **Vercel** (live): <https://jarvis-mark-omega.vercel.app> — linked to this repository and
+  redeploys on every push to `main`. Root `vercel.json` has `framework: null` and
+  `outputDirectory: "site"`. Workflow file: `.github/workflows/deploy-vercel.yml` (needs secrets
+  only if you want to deploy from Actions instead of the Git link). Details:
   - Option A (easiest): open <https://vercel.com/new>, import `uzairahm014/jarvis-mark-omega`, set
     **Root Directory** to `site`, Framework Preset = Other, Deploy. Vercel then deploys on every
     push. The free `*.vercel.app` address is the short link.

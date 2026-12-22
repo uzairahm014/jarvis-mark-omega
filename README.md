@@ -148,7 +148,8 @@ UI smoke checks (optional):
 
 - Repository: <https://github.com/uzairahm014/jarvis-mark-omega>
 - Windows build (newest release): <https://github.com/uzairahm014/jarvis-mark-omega/releases/latest/download/JARVIS-MARK-OMEGA-win64.zip>
-- Site: <https://uzairahm014.github.io/jarvis-mark-omega/>
+- Site on Vercel: <https://jarvis-mark-omega.vercel.app>
+- Site on GitHub Pages: <https://uzairahm014.github.io/jarvis-mark-omega/>
 - GitHub Actions: `build-windows.yml` runs the tests, builds the exe, self-checks it and attaches the
   ZIP to a GitHub Release on version tags. `pages.yml` publishes `site/`. `deploy-vercel.yml` deploys
   the site to Vercel when the Vercel secrets are set.
