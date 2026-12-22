@@ -110,9 +110,13 @@ class AgentEngine:
         if task["status"] not in ("running", "pending"):
             return {"ok": False, "message": f"Task is {task['status']}; only running tasks can be paused."}
         controls = self._controls.setdefault(task_id, {"cancel": threading.Event(), "pause": threading.Event()})
-        controls["pause"].set()
-        self._log(task_id, "Pause requested.")
-        return {"ok": True, "message": f"Pausing task '{task['title']}'."}
+        # Set the paused status at once, under the same lock the worker uses before it
+        # marks itself running. The worker then stops at its next checkpoint.
+        with self._lock:
+            controls["pause"].set()
+            self._update(task_id, status="paused")
+        self._log(task_id, "Paused.")
+        return {"ok": True, "message": f"Paused task '{task['title']}'."}
 
     def resume(self, task_id: str) -> dict[str, Any]:
         task = self.get_task(task_id)
@@ -159,18 +163,33 @@ class AgentEngine:
         finally:
             self._workers.discard(task_id)
 
-    def _check_control(self, task_id: str, controls: dict[str, threading.Event]) -> str | None:
-        """Returns 'cancel', 'pause' or None."""
-        if controls["cancel"].is_set():
-            return "cancel"
-        if controls["pause"].is_set():
-            self._update(task_id, status="paused")
-            while controls["pause"].is_set() and not controls["cancel"].is_set():
-                time.sleep(0.3)
+    def _check_control(self, task_id: str, controls: dict[str, threading.Event], mark_running: bool = False) -> str | None:
+        """Wait while a pause is requested. Returns 'cancel' if cancelled, else None.
+
+        With mark_running=True the worker also sets status='running' here, atomically with the
+        pause/cancel check, so a pause requested at any moment can never be overwritten.
+        """
+        while True:
             if controls["cancel"].is_set():
                 return "cancel"
-            self._update(task_id, status="running")
-        return None
+            if controls["pause"].is_set():
+                with self._lock:
+                    current = self.get_task(task_id)
+                    if current and current["status"] not in ("paused", "cancelled"):
+                        self._update(task_id, status="paused")
+                while controls["pause"].is_set() and not controls["cancel"].is_set():
+                    time.sleep(0.1)
+                continue
+            if not mark_running:
+                return None
+            with self._lock:
+                if controls["pause"].is_set() or controls["cancel"].is_set():
+                    continue
+                current = self.get_task(task_id)
+                if current and current["status"] == "cancelled":
+                    return "cancel"
+                self._update(task_id, status="running")
+                return None
 
     def _plan(self, objective: str, fallback_title: str) -> tuple[str, list[str]]:
         try:
@@ -196,9 +215,13 @@ class AgentEngine:
         if not task:
             return
         controls = self._controls.setdefault(task_id, {"cancel": threading.Event(), "pause": threading.Event()})
-        if controls["cancel"].is_set():
-            return
-        self._update(task_id, status="running", error="")
+        with self._lock:
+            if controls["cancel"].is_set():
+                return
+            # A pause may have been requested before this worker started. Keep the paused
+            # status in that case; the loop below waits at its first checkpoint.
+            if not controls["pause"].is_set():
+                self._update(task_id, status="running", error="")
         objective = task["objective"]
         steps_data: list[dict[str, Any]] = task["plan"] if resume and task["plan"] else []
 
@@ -214,11 +237,11 @@ class AgentEngine:
         for index, step in enumerate(steps_data):
             if step.get("status") == "done":
                 continue
-            state = self._check_control(task_id, controls)
+            state = self._check_control(task_id, controls, mark_running=True)
             if state == "cancel":
                 self._update(task_id, status="cancelled", error="Cancelled by user.")
                 return
-            self._update(task_id, current_step=index, status="running")
+            self._update(task_id, current_step=index)
             step["status"] = "running"
             self._update(task_id, plan=steps_data)
             self._log(task_id, f"Step {index + 1}/{len(steps_data)}: {step['step']}")
