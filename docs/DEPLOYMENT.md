@@ -67,7 +67,11 @@ The static site is in `site/index.html` (one file, no external scripts).
     `npx vercel link` in the repository root (this writes `.vercel/project.json` with both ids) and
     create a token at <https://vercel.com/account/tokens>. Without the secrets the workflow finishes
     green and skips the deploy step.
-  - Root `vercel.json` sets `outputDirectory` to `site` and `cleanUrls`.
+  - Root `vercel.json` sets `framework: null` (Framework Preset "Other"), `outputDirectory: "site"`
+    and `cleanUrls`. Without `framework: null`, Vercel sees `app/main.py` and wrongly treats the
+    repository as a FastAPI backend (`FASTAPI_ENTRYPOINT_NOT_FOUND`). With it, the deploy works
+    from the repository root without changing any dashboard settings. Setting the project's Root
+    Directory to `site` also works.
   - Vercel hosts only the static page. The desktop app cannot run on Vercel (serverless hosting
     cannot run a Windows desktop application or reach your PC's devices).
 
