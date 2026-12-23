@@ -29,94 +29,151 @@
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
   }
   float fbm(vec2 p){ float v = 0.0, amp = 0.5; for(int i = 0; i < 5; i++){ v += amp * noise(p); p = p * 2.03 + vec2(17.0, 9.0); amp *= 0.5; } return v; }
+  float band(float r, float R, float w){ return smoothstep(w, 0.0, abs(r - R)); }
+
   void main(){
     vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);
-    uv *= 2.0;
+    uv *= 2.35;
     float r = length(uv);
     float ang = atan(uv.y, uv.x);
+    float a01 = ang / TAU + 0.5;
     float t = uTime;
+    float spin = t * (0.35 + 0.45 * uSpeed);
+    float act = 0.55 + 0.45 * uEnergy + 0.55 * uAudio;
+    float pulse = 0.78 + 0.22 * sin(t * 2.4) + uEnergy * 0.30 + uAudio * 1.20;
     vec3 col = vec3(0.0);
-    float pulse = 0.72 + 0.28 * sin(t * 3.0 + uSpeed * 2.0) + uEnergy * 0.35 + uAudio * 1.1;
+    vec3 hot = mix(uColor2, vec3(1.0), 0.62);
 
-    // --- energy core ---
-    float coreR = 0.145 + uAudio * 0.035 + uEnergy * 0.012;
-    float core = smoothstep(coreR + 0.04, coreR - 0.025, r);
-    float plasma = fbm(vec2(cos(ang + t * 0.6) * 2.4, sin(ang + t * 0.6) * 2.4 + r * 9.0 - t * 0.9));
-    float plasma2 = fbm(uv * 6.0 + vec2(t * 0.5, -t * 0.35));
-    col += mix(uColor, uColor2, plasma) * core * (0.5 + 0.95 * plasma2) * pulse * 1.55;
-    col += uColor2 * core * core * 0.9 * pulse;
-    col += uColor * exp(-max(r - coreR, 0.0) * 9.0) * (0.26 + 0.35 * uEnergy + 0.6 * uAudio);
+    // --- plasma core ---
+    float coreR = 0.112 + uAudio * 0.030 + uEnergy * 0.008;
+    float core = smoothstep(coreR + 0.018, coreR - 0.018, r);
+    float plasma = fbm(vec2(cos(ang + t * 0.8) * 2.1, sin(ang + t * 0.8) * 2.1 + r * 11.0 - t * 1.1));
+    float plasma2 = fbm(uv * 7.0 + vec2(t * 0.4, -t * 0.3));
+    col += hot * core * core * pulse * 1.7;
+    col += mix(uColor, uColor2, plasma) * core * (0.45 + 0.8 * plasma2) * pulse * 1.1;
+    col += uColor2 * exp(-max(r - coreR, 0.0) * 8.5) * (0.22 + 0.45 * uEnergy + 0.85 * uAudio);
+    col += uColor * exp(-max(r - coreR, 0.0) * 2.8) * 0.10 * act;
 
-    // hexagonal inner cage ticks
-    float cage = smoothstep(0.010, 0.0, abs(r - (coreR + 0.06)));
-    float cageSeg = step(0.35, fract((ang / TAU) * 48.0 + t * 0.15 * uSpeed));
-    col += uColor2 * cage * cageSeg * (0.35 + 0.4 * uEnergy);
+    // --- arc reactor coil ring: 10 rounded coils around the core ---
+    float coilR = 0.236;
+    float coilT = 0.040;
+    float nCoils = 10.0;
+    float ca = fract(a01 * nCoils);
+    float lx = (ca - 0.5) * (TAU / nCoils) * coilR;
+    float ly = r - coilR;
+    float halfLen = 0.059;
+    vec2 q = vec2(abs(lx) - (halfLen - coilT), abs(ly) - (coilT - coilT));
+    float sd = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - coilT;
+    float body = smoothstep(0.004, -0.004, sd);
+    float rim = smoothstep(0.008, 0.0, abs(sd)) * 1.15;
+    float grad = 0.35 + 0.65 * smoothstep(coilT, -coilT, ly);
+    vec3 coilCol = mix(uColor * 0.50, uColor2, grad);
+    col += coilCol * body * (0.58 + 0.35 * uEnergy + 0.36 * pulse);
+    col += uColor2 * rim * (0.55 + 0.40 * uEnergy);
+    // hot filament through each coil and a bright inner edge
+    col += hot * body * smoothstep(0.013, 0.0, abs(ly)) * (0.25 + 0.35 * act);
+    col += mix(uColor, hot, 0.5) * body * smoothstep(-0.010, -0.040, ly) * 0.35;
+    // glow between the coils
+    float between = smoothstep(0.02, 0.10, abs(lx));
+    col += uColor * exp(-abs(ly) * 22.0) * between * 0.24 * act;
 
-    // --- concentric mechanical rings ---
-    for(int i = 0; i < 6; i++){
-      float fi = float(i);
-      float R = 0.335 + fi * 0.112;
-      float w = 0.006 + 0.002 * mod(fi, 2.0);
-      float d = abs(r - R);
-      float band = exp(-(d * d) / (w * w));
-      float halo = exp(-d * 36.0) * 0.2;
-      float dir = (mod(fi, 2.0) < 0.5) ? 1.0 : -1.0;
-      float spin = t * (0.22 + 0.32 * uSpeed) * dir * (1.0 + fi * 0.22) + fi * 0.7;
-      float sectors = 5.0 + fi * 3.0;
-      float phase = fract((ang / TAU) * sectors + spin);
-      float arc = step(0.16, phase);
-      float marker = smoothstep(w * 2.2, w * 0.7, d) * step(0.84, phase);
-      float fine = smoothstep(w * 0.9, 0.0, d) * step(0.5, fract((ang / TAU) * 120.0 * dir + spin * 3.0)) * 0.35;
-      vec3 rc = (mod(fi, 3.0) < 0.5) ? uColor2 : uColor;
-      col += rc * (band * (0.34 + 0.6 * arc) + halo + marker * 0.95 + fine) * (0.5 + 0.5 * uEnergy);
-    }
+    // --- bezel ring around the coils ---
+    float bezel = band(r, 0.318, 0.013);
+    col += mix(uColor, uColor2, 0.55) * bezel * (0.85 + 0.45 * uEnergy);
+    col += uColor * exp(-abs(r - 0.318) * 42.0) * 0.14 * act;
+    col += uColor2 * band(r, 0.348, 0.0050) * 0.75;
+
+    // --- inner segmented arc ring ---
+    float seg3 = fract(a01 * 3.0 + spin * 0.10);
+    float arcs = smoothstep(0.08, 0.12, seg3) * smoothstep(0.86, 0.82, seg3);
+    float rArc = band(r, 0.395, 0.010);
+    col += mix(uColor, uColor2, 0.55) * rArc * arcs * (0.95 + 0.50 * uEnergy);
+    col += uColor * exp(-abs(r - 0.395) * 60.0) * arcs * 0.13;
+
+    // --- tick ring (120 ticks, every 5th longer) ---
+    float tf = fract(a01 * 120.0);
+    float tick = 1.0 - smoothstep(0.0, 0.16, abs(tf - 0.5));
+    float idx = floor(a01 * 120.0);
+    float big = step(mod(idx, 5.0), 0.5);
+    float rIn = mix(0.452, 0.432, big);
+    float tickMask = smoothstep(rIn - 0.002, rIn + 0.002, r) * smoothstep(0.502, 0.496, r);
+    col += uColor2 * tick * tickMask * (0.55 + 0.35 * act);
+
+    // --- counter-rotating dash ring ---
+    float dseg = fract(a01 * 36.0 - spin * 0.30);
+    float dash = smoothstep(0.24, 0.31, dseg) * smoothstep(0.72, 0.65, dseg);
+    col += uColor * band(r, 0.575, 0.009) * dash * (0.72 + 0.42 * act);
+
+    // --- outer broken arcs ---
+    float segA = fract(a01 * 2.0 - spin * 0.07 + 0.15);
+    float arcsBig = smoothstep(0.06, 0.10, segA) * smoothstep(0.90, 0.86, segA);
+    float rOut = band(r, 0.672, 0.011);
+    col += mix(uColor2, uColor, 0.35) * rOut * arcsBig * (1.00 + 0.55 * uEnergy);
+    col += uColor * exp(-abs(r - 0.672) * 44.0) * arcsBig * 0.14;
+
+    // --- fine outer scale ring (72 ticks) ---
+    float tf2 = fract(a01 * 72.0 + spin * 0.04);
+    float tick2 = 1.0 - smoothstep(0.0, 0.18, abs(tf2 - 0.5));
+    float tickMask2 = smoothstep(0.742, 0.746, r) * smoothstep(0.775, 0.770, r);
+    col += uColor * tick2 * tickMask2 * 0.52;
+
+    // --- thin guide ring + cardinal brackets and rails ---
+    col += uColor2 * band(r, 0.800, 0.0055) * 0.80;
+    float card = pow(max(0.0, cos(ang * 4.0)), 140.0);
+    float cardMask = smoothstep(0.690, 0.730, r) * smoothstep(0.930, 0.870, r);
+    col += mix(uColor, uColor2, 0.7) * card * cardMask * (0.55 + 0.35 * act);
+    float railV = smoothstep(0.006, 0.0, abs(uv.x)) * smoothstep(0.72, 0.74, abs(uv.y)) * smoothstep(1.02, 0.98, abs(uv.y));
+    float railH = smoothstep(0.006, 0.0, abs(uv.y)) * smoothstep(0.72, 0.74, abs(uv.x)) * smoothstep(1.02, 0.98, abs(uv.x));
+    col += uColor2 * (railV + railH) * 0.36 * act;
 
     // --- progress ring for EXECUTING ---
     if(uProgress >= 0.0){
-      float Rp = 0.955;
+      float Rp = 0.925;
       float d = abs(r - Rp);
-      col += uColor * exp(-d * 70.0) * 0.16;
+      col += uColor * exp(-d * 60.0) * 0.14;
       float pa = fract((PI * 0.5 - ang) / TAU);
       float lit = step(pa, uProgress);
-      col += mix(uColor, uColor2, 0.3 + 0.7 * pa) * exp(-(d * d) / (0.00005)) * lit * 1.25;
+      col += mix(uColor, uColor2, 0.3 + 0.7 * pa) * band(r, Rp, 0.014) * lit * 1.15;
       float headA = PI * 0.5 - uProgress * TAU;
       float hd = abs(sin((ang - headA) * 0.5));
-      col += uColor2 * exp(-hd * 120.0) * exp(-d * 14.0) * 0.9 * step(0.001, uProgress) * step(uProgress, 0.999);
+      col += uColor2 * exp(-hd * 180.0) * exp(-d * 12.0) * 1.2 * step(0.001, uProgress) * step(uProgress, 0.999);
     }
 
     // --- scanning beam ---
-    float sweepPos = t * uScan * 0.85;
-    float sweep = pow(max(0.0, cos(ang - sweepPos)), 46.0);
-    col += uColor2 * sweep * smoothstep(0.17, 0.3, r) * smoothstep(2.05, 1.2, r * 0.55) * (0.16 + 0.3 * uEnergy);
+    float sweepPos = t * uScan * 0.9;
+    float sweep = pow(max(0.0, cos(ang - sweepPos)), 55.0);
+    col += uColor2 * sweep * smoothstep(0.16, 0.35, r) * smoothstep(0.98, 0.50, r) * (0.12 + 0.30 * uEnergy);
 
-    // --- particles ---
-    for(int i = 0; i < 3; i++){
+    // --- drifting particles ---
+    for(int i = 0; i < 2; i++){
       float fi = float(i);
-      vec2 pc = vec2((ang / TAU + 0.5) * 150.0 + fi * 41.0, r * 74.0 - t * (3.6 + fi * 2.4) * uSpeed);
+      vec2 pc = vec2((ang / TAU + 0.5) * 130.0 + fi * 37.0, r * 70.0 - t * (3.0 + fi * 2.0) * (0.4 + 0.4 * uSpeed));
       vec2 id = floor(pc);
       vec2 f = fract(pc) - 0.5;
       float h = hash(id + fi * 13.0);
-      if(h > 0.968){
-        float size = 0.08 + 0.17 * hash(id + 7.0);
-        float dotv = smoothstep(size, 0.0, length(f));
-        float fade = smoothstep(0.20, 0.32, r) * smoothstep(1.0, 0.86, r);
-        col += mix(uColor, uColor2, h) * dotv * fade * (0.35 + 0.4 * uEnergy + 0.35 * uAudio);
+      if(h > 0.965){
+        float sz = 0.08 + 0.16 * hash(id + 7.0);
+        float dotv = smoothstep(sz, 0.0, length(f));
+        float fade = smoothstep(0.24, 0.34, r) * smoothstep(0.98, 0.86, r);
+        col += mix(uColor, uColor2, h) * dotv * fade * (0.30 + 0.35 * uEnergy + 0.30 * uAudio);
       }
     }
 
-    col *= smoothstep(1.16, 0.98, r) * 0.75 + 0.25 * smoothstep(1.3, 0.4, r);
+    // ambient halo
+    col += uColor * exp(-r * 1.8) * 0.075 * act;
+    col *= smoothstep(1.22, 1.10, r);
     float lum = clamp(max(col.r, max(col.g, col.b)) * uAlpha, 0.0, 1.0);
     gl_FragColor = vec4(col * uAlpha, lum);
   }`;
 
   function compile(type, src){
     const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
-    if(!gl.getShaderParameter(sh, gl.COMPILE_STATUS)){ console.error(gl.getShaderInfoLog(sh)); return null; }
+    if(!gl.getShaderParameter(sh, gl.COMPILE_STATUS)){ console.error('REACTOR SHADER', gl.getShaderInfoLog(sh)); return null; }
     return sh;
   }
   const vs = compile(gl.VERTEX_SHADER, VS), fs = compile(gl.FRAGMENT_SHADER, FS);
   const prog = gl.createProgram(); gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
-  if(!gl.getProgramParameter(prog, gl.LINK_STATUS)){ console.error(gl.getProgramInfoLog(prog)); return; }
+  if(!gl.getProgramParameter(prog, gl.LINK_STATUS)){ console.error('REACTOR LINK', gl.getProgramInfoLog(prog)); return; }
   gl.useProgram(prog);
   const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
@@ -129,7 +186,7 @@
   ['uRes','uTime','uColor','uColor2','uEnergy','uAudio','uSpeed','uScan','uProgress','uAlpha'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
 
   const PALETTE = {
-    idle:      {c1:[0.00,0.55,0.86], c2:[0.36,0.88,1.00], energy:0.22, speed:0.45, scan:0.55, alpha:0.82, pulse:0.25},
+    idle:      {c1:[0.00,0.55,0.86], c2:[0.36,0.88,1.00], energy:0.30, speed:0.45, scan:0.55, alpha:0.92, pulse:0.25},
     listening: {c1:[0.00,0.80,1.00], c2:[0.62,0.96,1.00], energy:0.62, speed:1.35, scan:1.8,  alpha:1.00, pulse:1.00},
     thinking:  {c1:[0.20,0.62,1.00], c2:[0.72,0.86,1.00], energy:0.95, speed:2.5,  scan:3.0,  alpha:1.00, pulse:0.45},
     speaking:  {c1:[0.00,0.74,0.98], c2:[0.55,0.97,1.00], energy:0.80, speed:1.15, scan:1.2,  alpha:1.00, pulse:0.85},

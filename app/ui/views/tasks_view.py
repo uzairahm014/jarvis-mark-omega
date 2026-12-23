@@ -42,11 +42,16 @@ class TasksView(QWidget):
         body.setSpacing(10)
         left = QFrame()
         left.setObjectName("Panel")
-        left.setMinimumWidth(300)
-        left.setMaximumWidth(380)
+        left.setMinimumWidth(270)
+        left.setMaximumWidth(330)
         ll = QVBoxLayout(left)
         ll.setContentsMargins(10, 10, 10, 10)
         ll.addWidget(self._label("TASKS"))
+        self.empty_hint = QLabel("No tasks yet. Describe a job above and press START TASK.")
+        self.empty_hint.setObjectName("Dim")
+        self.empty_hint.setWordWrap(True)
+        self.empty_hint.setStyleSheet("font-size: 11px; padding: 4px 2px;")
+        ll.addWidget(self.empty_hint)
         self.list = QListWidget()
         self.list.currentItemChanged.connect(self._on_select)
         ll.addWidget(self.list, 1)
@@ -70,7 +75,8 @@ class TasksView(QWidget):
         rl.addLayout(self.buttons_row)
         self.detail = QTextBrowser()
         self.detail.setOpenExternalLinks(True)
-        self.detail.setHtml("<div style='color:#6f8da3;padding:20px'>Select a task to see its plan, progress and logs.<br><br>Example: “Research the latest graphics cards, compare prices, prepare a report and save it to my documents.”</div>")
+        self.detail.setHtml(self._placeholder("NO TASK SELECTED", "Select a task to see its plan, progress and logs.",
+                                               "Example: “Research the latest graphics cards, compare prices, prepare a report and save it to my documents.”"))
         rl.addWidget(self.detail, 1)
         body.addWidget(right, 1)
         layout.addLayout(body, 1)
@@ -81,6 +87,16 @@ class TasksView(QWidget):
         label = QLabel(text)
         label.setObjectName("SectionLabel")
         return label
+
+    @staticmethod
+    def _placeholder(title: str, body: str, hint: str = "") -> str:
+        html = [f"<div style='padding:26px 22px'>",
+                f"<div style='color:#8fe9ff;font-size:12px;font-weight:700;letter-spacing:2px'>{title}</div>",
+                f"<div style='color:#8aa7bd;font-size:12px;margin-top:8px;line-height:1.5'>{body}</div>"]
+        if hint:
+            html.append(f"<div style='color:#6f8da3;font-size:11px;margin-top:12px;padding:10px 12px;background:rgba(4,14,24,0.7);border-left:2px solid rgba(0,212,255,0.45);border-radius:6px'>{hint}</div>")
+        html.append("</div>")
+        return "".join(html)
 
     # -- actions -----------------------------------------------------
     def _create(self) -> None:
@@ -109,9 +125,11 @@ class TasksView(QWidget):
             if task["id"] == self.selected_id:
                 self.list.setCurrentItem(item)
         self.list.blockSignals(False)
+        self.empty_hint.setVisible(not tasks)
         if not tasks:
             self.selected_id = None
-            self.detail.setHtml("<div style='color:#6f8da3;padding:20px'>No tasks yet. Describe a complex job above and press START TASK.</div>")
+            self.detail.setHtml(self._placeholder("NO TASKS YET", "Describe a complex job above and press START TASK.",
+                                                   "JARVIS builds a plan, runs the steps in the background and writes the result here."))
         elif self.selected_id is None:
             self.selected_id = tasks[0]["id"]
             self.list.setCurrentRow(0)
@@ -127,7 +145,7 @@ class TasksView(QWidget):
         for name in ("pause", "resume", "cancel", "delete"):
             getattr(self, f"btn_{name}").setEnabled(False)
         if not task:
-            self.detail.setHtml("<div style='color:#6f8da3;padding:20px'>Select a task.</div>")
+            self.detail.setHtml(self._placeholder("NO TASK SELECTED", "Select a task to see its plan, progress and logs."))
             return
         status = task["status"]
         self.btn_pause.setEnabled(status in ("running", "pending"))

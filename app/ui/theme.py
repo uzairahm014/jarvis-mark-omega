@@ -97,6 +97,7 @@ QLabel#ActivityText { color: #a9e6ff; font-size: 12px; }
 QLabel#EmptyTitle { font-size: 15px; font-weight: 700; letter-spacing: 3px; color: #bfeaff; }
 QLabel#EmptyText { font-size: 12px; color: #73899d; }
 QLabel#KeyLabel { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; color: #8fe9ff; }
+QLabel#FieldLabel { font-size: 9px; font-weight: 700; letter-spacing: 1.2px; color: #7fa2b8; }
 
 /* ---------- buttons ---------- */
 QPushButton {

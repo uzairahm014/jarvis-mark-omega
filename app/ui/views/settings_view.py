@@ -48,7 +48,7 @@ class SettingsView(QWidget):
         self.tabs.addTab(self._build_vision(), "VISION")
         self.tabs.addTab(self._build_security(), "SECURITY")
         self.tabs.addTab(self._build_remote(), "REMOTE ACCESS")
-        self.tabs.addTab(self._build_system(), "SYSTEM & APPEARANCE")
+        self.tabs.addTab(self._build_system(), "SYSTEM / APPEARANCE")
 
         self._poll = QTimer(self)
         self._poll.setInterval(250)
@@ -447,7 +447,7 @@ class SettingsView(QWidget):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setSpacing(10)
-        box, form = _group("CAMERA & VISION")
+        box, form = _group("CAMERA / VISION")
         self.cam_index = QSpinBox()
         self.cam_index.setRange(0, 9)
         self.cam_index.setValue(int(self.settings.get("vision.webcam_index", 0)))
@@ -514,6 +514,7 @@ class SettingsView(QWidget):
         self.perm_combos: dict[str, QComboBox] = {}
         for permission, description in ALL_PERMISSIONS.items():
             combo = QComboBox()
+            combo.setMinimumWidth(96)
             combo.addItem("Allow", "allow")
             combo.addItem("Ask first", "ask")
             combo.addItem("Deny", "deny")
@@ -529,7 +530,7 @@ class SettingsView(QWidget):
         save_btn.clicked.connect(self._save_permissions)
         layout.addWidget(save_btn)
 
-        audit_box, audit_layout = _group("AUDIT LOG & EXECUTION HISTORY")
+        audit_box, audit_layout = _group("AUDIT LOG / EXECUTION HISTORY")
         self.audit_view = QPlainTextEdit()
         self.audit_view.setReadOnly(True)
         self.audit_view.setMinimumHeight(220)
@@ -718,7 +719,7 @@ class SettingsView(QWidget):
         start_form.addRow(srow)
         layout.addWidget(start_box)
 
-        diag_box, diag_layout = _group("DIAGNOSTICS & LOGS")
+        diag_box, diag_layout = _group("DIAGNOSTICS / LOGS")
         self.diag_view = QPlainTextEdit()
         self.diag_view.setReadOnly(True)
         self.diag_view.setMinimumHeight(200)

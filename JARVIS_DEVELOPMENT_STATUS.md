@@ -1,7 +1,7 @@
 # J.A.R.V.I.S. MARK OMEGA — Development Status
 
-Last updated: 2026-12-22
-Version: 1.0.0
+Last updated: 2026-12-23
+Version: 1.0.1
 Platform: Windows 11 (developed and verified on the target PC: Ryzen 9 9950X3D, RTX 5070 Ti, 32 GB RAM)
 
 ## 1. Current project state
@@ -18,7 +18,7 @@ say so in the UI and in logs.
   conversation panel) and Earth page (textured WebGL globe, markers, live panels) were launched and
   screenshotted. Off-screen verification: all eight pages render and save screenshots.
 - Setup wizard verified headlessly through all six pages to FINISH.
-- Automated test suite: **63 tests, all passing** (see section 5).
+- Automated test suite: **64 tests, all passing** (see section 5).
 
 Data folder: `%USERPROFILE%\.jarvis_mark_omega` (config.json, secrets.json, jarvis.db, screenshots,
 tts cache, faces, models, tasks, reports).
@@ -63,10 +63,13 @@ tts cache, faces, models, tasks, reports).
 - Motion level and optical-flow tracker helpers (`vision/tracking.py`).
 
 ### Phase 5 — Visual system: complete
-- Original WebGL reactor (plasma core, six rings, particles, scan beam, progress ring, 8 states,
-  audio level, alpha/opacity, palette interpolation).
-- WebGL Earth: NASA day/night textures, atmosphere rim, 35 city markers with click-to-focus,
-  drag/rotate/tilt, zoom, touch, search, live Open-Meteo weather, restcountries facts.
+- Original WebGL arc reactor HUD (plasma core, 10 rounded coils, bezel ring, segmented arcs,
+  tick rings, cardinal brackets, particles, scan beam, progress ring, 8 states, audio level,
+  alpha/opacity, palette interpolation).
+- WebGL Earth: NASA day/night textures inlined as data URLs, smooth high-resolution sphere,
+  starfield background, atmosphere halo, warm terminator, night lights, 35 city markers with
+  click-to-focus, drag/rotate/tilt, zoom, touch, search, live Open-Meteo weather, restcountries
+  facts.
 - Telemetry right panel with bars, sparklines, GPU name/temp/VRAM, top processes, active window,
   alerts; gaming mode.
 
@@ -145,8 +148,8 @@ Command: `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider` (with `JARV
 | Providers, router fallback, OpenAI-compatible parsing, health | 8 | pass |
 | Assistant tool loop, streaming, regenerate, agent plan/pause/resume/cancel | 11 | pass |
 | Research, verification, routines, reminders, plugins | 15 | pass |
-| Wake word, speech helpers, TTS, remote auth/endpoints, UI imports/assets, wizard, tool inventory | 12 | pass |
-| **Total** | **63** | **all pass** |
+| Wake word, speech helpers, TTS, remote auth/endpoints, UI imports/assets, wizard, tool inventory | 13 | pass |
+| **Total** | **64** | **all pass** |
 
 Manual/automated runtime checks executed:
 - `scripts/ui_smoke.py` (off-screen): 8 page screenshots saved, no exceptions.

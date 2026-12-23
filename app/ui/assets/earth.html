@@ -14,7 +14,7 @@
   #ui input{background:rgba(6,18,28,.85);border:1px solid rgba(0,212,255,.35);color:#dcefff;border-radius:8px;padding:8px 12px;font-size:12px;outline:none;width:220px}
   #ui button{background:rgba(0,212,255,.12);border:1px solid rgba(0,212,255,.5);color:#8fe9ff;border-radius:8px;padding:8px 14px;font-size:11px;letter-spacing:1.5px;cursor:pointer}
   #ui button:hover{background:rgba(0,212,255,.25)}
-  #info{position:absolute;right:16px;top:16px;width:260px;background:rgba(5,16,26,.86);border:1px solid rgba(0,212,255,.25);border-radius:12px;padding:14px;z-index:5;backdrop-filter:blur(8px);font-size:12px;line-height:1.55}
+  #info{position:absolute;right:16px;top:16px;width:260px;background:rgba(5,16,26,.88);border:1px solid rgba(0,212,255,.28);border-radius:12px;padding:14px;z-index:5;backdrop-filter:blur(8px);font-size:12px;line-height:1.55;box-shadow:0 12px 34px rgba(0,0,0,.45)}
   #info h3{margin:0 0 6px;font-size:14px;color:#8fe9ff;letter-spacing:1px;font-weight:600}
   #info .dim{color:#6f8da3;font-size:10px;letter-spacing:1px;text-transform:uppercase;margin-top:8px}
   #info .big{font-size:24px;font-weight:600;color:#fff;margin:2px 0 2px}
@@ -46,7 +46,7 @@
 <script>
 (function(){
   const canvas = document.getElementById('c');
-  const gl = canvas.getContext('webgl', {alpha:false, antialias:true});
+  const gl = canvas.getContext('webgl', {alpha:false, antialias:true, preserveDrawingBuffer:false});
   if(!gl){ document.getElementById('info').innerHTML = '<h3>WebGL unavailable</h3><div>Earth rendering needs WebGL.</div>'; return; }
   const DEG = Math.PI / 180;
 
@@ -65,6 +65,72 @@
     ['Auckland',-36.849,174.763,'NZ'],['Nairobi',-1.292,36.822,'KE'],['Casablanca',33.573,-7.590,'MA']
   ];
 
+  // Textures arrive as data URLs (injected by the app) so WebGL can upload them without tainting.
+  const DAY_URL = '__EARTH_DAY_URL__';
+  const NIGHT_URL = '__EARTH_NIGHT_URL__';
+
+  function compile(type, src){
+    const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+    if(!gl.getShaderParameter(sh, gl.COMPILE_STATUS)){ console.error('EARTH SHADER', gl.getShaderInfoLog(sh)); return null; }
+    return sh;
+  }
+  function makeProgram(vsSrc, fsSrc){
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(prog);
+    if(!gl.getProgramParameter(prog, gl.LINK_STATUS)){ console.error('EARTH LINK', gl.getProgramInfoLog(prog)); return null; }
+    return prog;
+  }
+
+  // ---- shared full-screen quad ----
+  const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+
+  // ---- starfield background ----
+  const BG_VS = `attribute vec2 aPos; void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }`;
+  const BG_FS = `
+  precision highp float;
+  uniform vec2 uRes; uniform float uTime;
+  float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  void main(){
+    vec2 p = gl_FragCoord.xy / uRes - 0.5;
+    vec3 col = mix(vec3(0.010, 0.026, 0.050), vec3(0.003, 0.008, 0.018), smoothstep(0.0, 0.72, length(p)));
+    for(int i = 0; i < 2; i++){
+      float fi = float(i);
+      float scale = 86.0 + fi * 120.0;
+      vec2 sp = gl_FragCoord.xy / scale + fi * 17.3;
+      vec2 id = floor(sp);
+      vec2 f = fract(sp) - 0.5;
+      float h = hash(id + fi * 53.0);
+      if(h > 0.972){
+        vec2 off = (vec2(hash(id + 1.0), hash(id + 2.0)) - 0.5) * 0.62;
+        float d = length(f - off);
+        float tw = 0.55 + 0.45 * sin(uTime * (0.6 + hash(id + 3.0) * 2.0) + h * 40.0);
+        float sz = 0.05 + 0.10 * hash(id + 4.0);
+        col += vec3(0.62, 0.80, 1.0) * smoothstep(sz, 0.0, d) * tw * (0.55 + 0.45 * fi);
+      }
+    }
+    gl_FragColor = vec4(col, 1.0);
+  }`;
+  const bgProg = makeProgram(BG_VS, BG_FS);
+  const bgU = { res: gl.getUniformLocation(bgProg, 'uRes'), time: gl.getUniformLocation(bgProg, 'uTime'), pos: gl.getAttribLocation(bgProg, 'aPos') };
+
+  // ---- atmosphere halo (additive billboard) ----
+  const GLOW_FS = `
+  precision highp float;
+  uniform vec2 uCenter; uniform float uRad;
+  void main(){
+    float d = length(gl_FragCoord.xy - uCenter) / uRad;
+    float halo = exp(-max(d - 1.0, 0.0) * 8.5) * 0.85 + exp(-max(d - 1.0, 0.0) * 2.4) * 0.30;
+    halo *= smoothstep(1.75, 1.0, d);
+    vec3 col = mix(vec3(0.10, 0.42, 0.95), vec3(0.45, 0.82, 1.0), smoothstep(1.35, 1.0, d));
+    gl_FragColor = vec4(col, halo * 0.8);
+  }`;
+  const glowProg = makeProgram(BG_VS, GLOW_FS);
+  const glowU = { center: gl.getUniformLocation(glowProg, 'uCenter'), rad: gl.getUniformLocation(glowProg, 'uRad'), pos: gl.getAttribLocation(glowProg, 'aPos') };
+
+  // ---- sphere ----
   const VS = `
   attribute vec3 aPos; attribute vec2 aUv;
   uniform mat4 uModel; uniform mat4 uView; uniform mat4 uProj;
@@ -76,40 +142,34 @@
   }`;
   const FS = `
   precision highp float;
-  uniform sampler2D uDay; uniform sampler2D uNight; uniform vec3 uSun;
+  uniform sampler2D uDay; uniform sampler2D uNight; uniform vec3 uSun; uniform vec3 uCam;
   varying vec2 vUv; varying vec3 vNormal; varying vec3 vWorld;
   void main(){
     vec3 n = normalize(vNormal);
-    float light = dot(n, normalize(uSun));
+    vec3 L = normalize(uSun);
+    float light = dot(n, L);
     vec3 day = texture2D(uDay, vUv).rgb;
     vec3 night = texture2D(uNight, vUv).rgb;
-    night = night * night * 2.2;
-    float dayMix = smoothstep(-0.12, 0.28, light);
-    vec3 col = day * (0.05 + 0.98 * max(light, 0.0));
+    night = pow(night, vec3(1.6)) * 2.0;
+    float dayMix = smoothstep(-0.16, 0.30, light);
+    float diff = max(light, 0.0);
+    vec3 col = day * (0.060 + 1.12 * pow(diff, 0.80));
     col += day * 0.055 * (1.0 - dayMix);
     col += night * (1.0 - dayMix) * 1.15;
-    vec3 viewDir = normalize(cameraPosition - vWorld);
-    float rim = pow(1.0 - max(dot(viewDir, n), 0.0), 3.0);
-    col += vec3(0.12, 0.5, 1.0) * rim * (0.22 + 0.75 * max(light + 0.25, 0.0));
+    // warm glow along the day/night terminator
+    float term = exp(-pow((light - 0.02) * 7.0, 2.0));
+    col += vec3(0.95, 0.45, 0.18) * term * 0.07 * smoothstep(0.02, 0.20, length(day));
+    // atmosphere rim
+    vec3 viewDir = normalize(uCam - vWorld);
+    float fres = 1.0 - max(dot(viewDir, n), 0.0);
+    col += vec3(0.18, 0.55, 1.0) * pow(fres, 3.0) * (0.30 + 0.95 * smoothstep(-0.35, 0.50, light));
     gl_FragColor = vec4(col, 1.0);
   }`;
-  // cameraPosition is injected by replacing the fragment shader header.
-  const FS_FINAL = 'precision highp float;\nuniform vec3 uCam;\n' + FS.replace('precision highp float;', '').replace('cameraPosition', 'uCam');
-
-  function compile(type, src){
-    const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
-    if(!gl.getShaderParameter(sh, gl.COMPILE_STATUS)){ console.error(gl.getShaderInfoLog(sh)); return null; }
-    return sh;
-  }
-  const prog = gl.createProgram();
-  gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
-  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS_FINAL));
-  gl.linkProgram(prog);
-  if(!gl.getProgramParameter(prog, gl.LINK_STATUS)){ console.error(gl.getProgramInfoLog(prog)); return; }
+  const prog = makeProgram(VS, FS);
   gl.useProgram(prog);
 
-  // ---- sphere mesh ----
-  const SEG = 72, RING = 48;
+  // ---- sphere mesh (smooth, high resolution) ----
+  const SEG = 160, RING = 96;
   const verts = [], uvs = [], idx = [];
   for(let y = 0; y <= RING; y++){
     const lat = Math.PI * (y / RING) - Math.PI / 2;
@@ -138,16 +198,19 @@
              sun: gl.getUniformLocation(prog, 'uSun'), cam: gl.getUniformLocation(prog, 'uCam'),
              day: gl.getUniformLocation(prog, 'uDay'), night: gl.getUniformLocation(prog, 'uNight')};
 
-  // ---- textures (procedural fallback if files are missing) ----
+  // ---- textures ----
   function makeFallback(day){
+    // Neutral grid backdrop (never fake continents). Real NASA imagery loads from the data URL.
     const c = document.createElement('canvas'); c.width = 512; c.height = 256;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = day ? '#06213a' : '#000000'; ctx.fillRect(0, 0, 512, 256);
-    ctx.fillStyle = day ? '#1d4d2a' : '#ffcc66';
-    for(let i = 0; i < 160; i++){
-      ctx.globalAlpha = day ? 0.55 : 0.8;
-      ctx.beginPath(); ctx.ellipse(Math.random()*512, Math.random()*256, 6+Math.random()*26, 4+Math.random()*16, Math.random()*3, 0, 7); ctx.fill();
-    }
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, day ? '#08243c' : '#00040a');
+    grad.addColorStop(1, day ? '#041422' : '#000208');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, 512, 256);
+    ctx.strokeStyle = day ? 'rgba(80,170,220,0.22)' : 'rgba(120,200,255,0.12)';
+    ctx.lineWidth = 1;
+    for(let x = 0; x <= 512; x += 32){ ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, 256); ctx.stroke(); }
+    for(let y = 0; y <= 256; y += 32){ ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(512, y + 0.5); ctx.stroke(); }
     return c;
   }
   function loadTexture(url, fallback){
@@ -164,12 +227,14 @@
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
       gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     };
+    img.onerror = function(){ console.error('EARTH texture failed', url.slice(0, 40)); };
     img.src = url;
     return tex;
   }
-  const dayTex = loadTexture('earth_day.jpg', makeFallback(true));
-  const nightTex = loadTexture('earth_night.jpg', makeFallback(false));
+  const dayTex = loadTexture(DAY_URL, makeFallback(true));
+  const nightTex = loadTexture(NIGHT_URL, makeFallback(false));
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, dayTex); gl.uniform1i(U.day, 0);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, nightTex); gl.uniform1i(U.night, 1);
 
@@ -186,16 +251,8 @@
     let yx = zy*xz - zz*xy, yy = zz*xx - zx*xz, yz = zx*xy - zy*xx;
     return new Float32Array([xx,yx,zx,0, xy,yy,zy,0, xz,yz,zz,0, -(xx*eye[0]+xy*eye[1]+xz*eye[2]), -(yx*eye[0]+yy*eye[1]+yz*eye[2]), -(zx*eye[0]+zy*eye[1]+zz*eye[2]), 1]);
   }
-  function rotatePoint(p, yaw, pitch){
-    const cy = Math.cos(yaw), sy = Math.sin(yaw);
-    let x = p[0]*cy + p[2]*sy, z = -p[0]*sy + p[2]*cy, y = p[1];
-    const cp = Math.cos(pitch), sp = Math.sin(pitch);
-    const y2 = y*cp - z*sp, z2 = y*sp + z*cp;
-    return [x, y2, z2];
-  }
   function modelMatrix(yaw, pitch){
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-    // R = Rx(pitch) * Ry(yaw)
     return new Float32Array([
       cy, sp*sy, -cp*sy, 0,
       0, cp, sp, 0,
@@ -205,7 +262,8 @@
   }
 
   // ---- view state ----
-  let yaw = 0.6, pitch = 0.35, dist = 2.9, targetYaw = 0.6, targetPitch = 0.35, targetDist = 2.9;
+  const HOME_YAW = -(15 * DEG + Math.PI / 2), HOME_PITCH = 0.30, HOME_DIST = 2.75;
+  let yaw = HOME_YAW, pitch = HOME_PITCH, dist = HOME_DIST, targetYaw = HOME_YAW, targetPitch = HOME_PITCH, targetDist = HOME_DIST;
   let dragging = false, lastX = 0, lastY = 0, autoRotate = true;
 
   canvas.addEventListener('mousedown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; autoRotate = false; });
@@ -250,27 +308,60 @@
     resize();
     if(autoRotate) targetYaw += 0.0016;
     yaw += (targetYaw - yaw) * 0.08; pitch += (targetPitch - pitch) * 0.08; dist += (targetDist - dist) * 0.08;
-    gl.viewport(0, 0, W, H);
-    gl.clearColor(0.004, 0.012, 0.028, 1); gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.enable(gl.DEPTH_TEST); gl.useProgram(prog);
-
     const aspect = W / H;
     const eye = [0, 0, dist];
-    const proj = perspective(42 * DEG, aspect, 0.1, 50);
+    const FOV = 42 * DEG;
+    const f = 1 / Math.tan(FOV / 2);
+    const proj = perspective(FOV, aspect, 0.05, 50);
     const view = lookAt(eye, [0, 0, 0], [0, 1, 0]);
     const model = modelMatrix(yaw, pitch);
-    gl.uniformMatrix4fv(U.model, false, model); gl.uniformMatrix4fv(U.view, false, view); gl.uniformMatrix4fv(U.proj, false, proj);
-    const sun = [0.75, 0.35, 0.55]; gl.uniform3f(U.sun, sun[0], sun[1], sun[2]);
-    gl.uniform3f(U.cam, eye[0], eye[1], eye[2]);
-    gl.uniform1i(U.day, 0); gl.uniform1i(U.night, 1);
 
+    gl.viewport(0, 0, W, H);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    // Vertex attribute state is global, so clear the arrays owned by the sphere program first.
+    gl.disableVertexAttribArray(aPos); gl.disableVertexAttribArray(aUv);
+
+    // stars
+    gl.useProgram(bgProg);
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+    gl.enableVertexAttribArray(bgU.pos);
+    gl.vertexAttribPointer(bgU.pos, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform2f(bgU.res, W, H);
+    gl.uniform1f(bgU.time, now * 0.001);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disableVertexAttribArray(bgU.pos);
+
+    // atmosphere halo behind the planet
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    gl.useProgram(glowProg);
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+    gl.enableVertexAttribArray(glowU.pos);
+    gl.vertexAttribPointer(glowU.pos, 2, gl.FLOAT, false, 0, 0);
+    const radPx = (f / dist) * 0.5 * H;
+    gl.uniform2f(glowU.center, W * 0.5, H * 0.5);
+    gl.uniform1f(glowU.rad, radPx * 1.005);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disableVertexAttribArray(glowU.pos);
+
+    // planet
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(prog);
+    gl.enableVertexAttribArray(aPos); gl.enableVertexAttribArray(aUv);
+    gl.uniformMatrix4fv(U.model, false, model); gl.uniformMatrix4fv(U.view, false, view); gl.uniformMatrix4fv(U.proj, false, proj);
+    const sun = [0.55, 0.28, 0.80]; gl.uniform3f(U.sun, sun[0], sun[1], sun[2]);
+    gl.uniform3f(U.cam, eye[0], eye[1], eye[2]);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, dayTex); gl.uniform1i(U.day, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, nightTex); gl.uniform1i(U.night, 1);
     gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, ubo); gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 0, 0);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
     gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_SHORT, 0);
+    gl.disable(gl.BLEND);
 
     // project markers
-    const f = 1 / Math.tan(42 * DEG / 2);
     const cw = canvas.clientWidth, ch = canvas.clientHeight;
     const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
     markers.forEach(m => {
@@ -280,8 +371,6 @@
       const ry = v[1];
       const ry2 = ry * cosP - rz * sinP, rz2 = ry * sinP + rz * cosP;
       const depth = dist - rz2;
-      const camDot = (rx * 0 + ry2 * 0 + (dist - rz2) * 1) * 1 - (0 * rx + 0 * ry2 + dist * rz2) + 0;
-      // A point is visible when it faces the camera, i.e. its rotated z (toward camera) is positive.
       const visible = rz2 > 0.02 && depth > 0.2;
       if(!visible){ m.el.style.display = 'none'; return; }
       const sx = (rx * f / aspect) / depth * 0.5 * cw + cw / 2;
@@ -299,7 +388,7 @@
   const WMO = {0:'Clear sky',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Depositing rime fog',51:'Light drizzle',53:'Drizzle',55:'Dense drizzle',61:'Slight rain',63:'Rain',65:'Heavy rain',71:'Slight snow',73:'Snow',75:'Heavy snow',80:'Rain showers',81:'Rain showers',82:'Violent rain showers',95:'Thunderstorm',96:'Thunderstorm with hail',99:'Thunderstorm with heavy hail'};
 
   function focusCoords(lat, lon, name, cc){
-    targetYaw = -lon * DEG; targetPitch = Math.max(-0.6, Math.min(0.9, lat * DEG * 0.6)); targetDist = 2.45; autoRotate = false;
+    targetYaw = -(lon * DEG + Math.PI / 2); targetPitch = Math.max(-0.6, Math.min(0.9, lat * DEG * 0.6)); targetDist = 2.45; autoRotate = false;
     document.getElementById('place').textContent = (name || 'Location').toUpperCase();
     document.getElementById('coords').textContent = Math.abs(lat).toFixed(3) + '° ' + (lat >= 0 ? 'N' : 'S') + ', ' + Math.abs(lon).toFixed(3) + '° ' + (lon >= 0 ? 'E' : 'W');
     loadWeather(lat, lon);
@@ -344,13 +433,13 @@
 
   document.getElementById('go').addEventListener('click', () => search(document.getElementById('q').value));
   document.getElementById('q').addEventListener('keydown', e => { if(e.key === 'Enter') search(e.target.value); });
-  document.getElementById('reset').addEventListener('click', () => { targetYaw = 0.6; targetPitch = 0.35; targetDist = 2.9; autoRotate = true; document.getElementById('place').textContent = 'EARTH'; document.getElementById('coords').textContent = '—'; });
+  document.getElementById('reset').addEventListener('click', () => { targetYaw = HOME_YAW; targetPitch = HOME_PITCH; targetDist = HOME_DIST; autoRotate = true; document.getElementById('place').textContent = 'EARTH'; document.getElementById('coords').textContent = '—'; });
 
   window.jarvisEarth = {
     search: search,
     focus: function(name){ search(name); },
     focusCoords: focusCoords,
-    reset: function(){ targetYaw = 0.6; targetPitch = 0.35; targetDist = 2.9; autoRotate = true; }
+    reset: function(){ targetYaw = HOME_YAW; targetPitch = HOME_PITCH; targetDist = HOME_DIST; autoRotate = true; }
   };
 })();
 </script>

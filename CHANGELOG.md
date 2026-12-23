@@ -2,6 +2,26 @@
 
 All notable changes to J.A.R.V.I.S. MARK OMEGA.
 
+## 1.0.1 — 2026-12-23
+
+### Visual system
+- App-wide redesign: glass panels, gradient buttons, chat bubbles, reactor stage, metric cards
+  and a new design palette.
+- Reactor redrawn as a detailed arc reactor HUD: plasma core, 10 rounded coils, bezel ring,
+  segmented arcs, tick rings, cardinal brackets, scan beam, progress ring and 8 state palettes.
+- Earth: NASA day/night textures are inlined as data URLs so WebGL can upload them (file:// images
+  were blocked as tainted); smooth high-resolution sphere, starfield background, atmosphere halo,
+  warm day/night terminator and night city lights. Fixed the night texture filename and the city
+  focus angle.
+- Earth page: city focus buttons restyled.
+- Vision: live feed header, recognition readout card and cleaner preview frame.
+- Routines: fields use labelled columns, fixed clipped buttons, reminder input on its own row and
+  a wrapped tool list for the actions JSON.
+- Plugins: the first plugin is selected automatically; clear empty state with permissions, config
+  and logs.
+- Tasks and Memory: empty-state hints and clearer placeholder panels.
+- Settings: tab and group titles no longer drop the “&” character; permission dropdowns widened.
+
 ## 1.0.0 — 2026-12-22
 
 First complete build.

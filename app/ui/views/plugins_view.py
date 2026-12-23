@@ -20,8 +20,8 @@ class PluginsView(QWidget):
 
         left = QFrame()
         left.setObjectName("Panel")
-        left.setMinimumWidth(300)
-        left.setMaximumWidth(400)
+        left.setMinimumWidth(290)
+        left.setMaximumWidth(360)
         ll = QVBoxLayout(left)
         ll.setContentsMargins(12, 12, 12, 12)
         ll.setSpacing(8)
@@ -106,8 +106,19 @@ class PluginsView(QWidget):
                 self.list.setCurrentItem(item)
         self.list.blockSignals(False)
         if not self.plugins:
-            self.detail.setHtml("<div style='color:#6f8da3'>No plugins found.</div>")
+            self._set_empty_detail("NO PLUGINS INSTALLED", "Install a plugin folder that contains a manifest.json, or press REFRESH.")
+        elif self.list.currentItem() is None:
+            self.list.setCurrentRow(0)
+        else:
+            self._show_selected()
         self._load_logs()
+
+    def _set_empty_detail(self, title: str, body: str) -> None:
+        self.title.setText("PLUGIN DETAILS")
+        self.detail.setHtml(
+            f"<div style='padding:22px 18px'>"
+            f"<div style='color:#8fe9ff;font-size:12px;font-weight:700;letter-spacing:2px'>{title}</div>"
+            f"<div style='color:#8aa7bd;font-size:12px;margin-top:8px;line-height:1.5'>{body}</div></div>")
 
     def _name(self) -> str | None:
         item = self.list.currentItem()
@@ -118,7 +129,7 @@ class PluginsView(QWidget):
         plugin = self.ctx.plugins.get(name) if name else None
         self.current = plugin
         if not plugin:
-            self.detail.setHtml("")
+            self._set_empty_detail("NO PLUGIN SELECTED", "Pick a plugin on the left to see its permissions, config and logs.")
             return
         import html
         self.title.setText(f"PLUGIN · {plugin['name'].upper()}")

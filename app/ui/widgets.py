@@ -85,7 +85,27 @@ class EarthView(QWebEngineView):
         self._ready = False
         self._pending: list[str] = []
         self.loadFinished.connect(self._on_loaded)
-        self.load(QUrl.fromLocalFile(str(ASSETS / "earth.html")))
+        self.setHtml(self._build_html(), QUrl.fromLocalFile(str(ASSETS) + "/"))
+
+    @staticmethod
+    def _build_html() -> str:
+        """Inline the day/night textures as data URLs.
+
+        A file:// page has an opaque origin, so WebGL refuses file:// images as textures
+        (a tainted image). Data URLs are same-origin and upload to the shader correctly.
+        """
+        import base64
+
+        html = (ASSETS / "earth.html").read_text(encoding="utf-8")
+        for token, name, mime in (("__EARTH_DAY_URL__", "earth_day.jpg", "image/jpeg"),
+                                  ("__EARTH_NIGHT_URL__", "earth_night.png", "image/png")):
+            try:
+                encoded = base64.b64encode((ASSETS / name).read_bytes()).decode("ascii")
+                url = f"data:{mime};base64,{encoded}"
+            except OSError:
+                url = ""
+            html = html.replace(token, url)
+        return html
 
     def _on_loaded(self, ok: bool) -> None:
         self._ready = bool(ok)
