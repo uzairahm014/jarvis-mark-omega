@@ -143,15 +143,36 @@ class AudioVisualizer(QWidget):
         w, h = self.width(), self.height()
         mid = h / 2
         bar_w = w / self.bars
+        # faint centre line so the visualiser feels anchored even at rest
+        line = QColor(self.color)
+        line.setAlpha(28)
+        painter.setPen(QPen(line, 1))
+        painter.drawLine(0, int(mid), w, int(mid))
+        painter.setPen(Qt.PenStyle.NoPen)
         for i, value in enumerate(self.levels):
             amplitude = max(value, 0.0) ** 0.7
-            bar_h = max(2.0, amplitude * (h - 6))
-            x = i * bar_w + bar_w * 0.25
+            bar_h = max(3.0, amplitude * (h - 8))
+            x = i * bar_w + bar_w * 0.26
+            width = max(2, int(bar_w * 0.48))
+            # older samples fade out; newest samples are brightest
+            freshness = 0.35 + 0.65 * (i / max(1, self.bars - 1))
+            glow = QColor(self.color)
+            glow.setAlpha(int((22 + 40 * amplitude) * freshness))
+            painter.setBrush(glow)
+            painter.drawRoundedRect(int(x) - 1, int(mid - bar_h / 2) - 1, width + 2, int(bar_h) + 2, 3, 3)
             color = QColor(self.color)
-            color.setAlpha(90 + int(140 * amplitude))
-            painter.setPen(Qt.PenStyle.NoPen)
+            color.setAlpha(int((90 + 145 * amplitude) * freshness))
             painter.setBrush(color)
-            painter.drawRoundedRect(int(x), int(mid - bar_h / 2), max(2, int(bar_w * 0.5)), int(bar_h), 2, 2)
+            gradient = QRadialGradient(x + width / 2, mid, max(4.0, bar_h * 0.6))
+            hot = QColor("#eafcff")
+            hot.setAlpha(color.alpha())
+            gradient.setColorAt(0.0, hot)
+            gradient.setColorAt(0.55, color)
+            fade = QColor(self.color)
+            fade.setAlpha(max(20, color.alpha() // 3))
+            gradient.setColorAt(1.0, fade)
+            painter.setBrush(gradient)
+            painter.drawRoundedRect(int(x), int(mid - bar_h / 2), width, int(bar_h), 2, 2)
         painter.end()
 
 
@@ -169,10 +190,12 @@ class Sparkline(QWidget):
         self.update()
 
     def paintEvent(self, _event) -> None:
+        from PySide6.QtGui import QLinearGradient
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         w, h = self.width(), self.height()
-        painter.setPen(QPen(QColor(0, 212, 255, 30), 1))
+        grid = QPen(QColor(self.color.red(), self.color.green(), self.color.blue(), 26), 1, Qt.PenStyle.DotLine)
+        painter.setPen(grid)
         for frac in (0.25, 0.5, 0.75):
             painter.drawLine(0, int(h * frac), w, int(h * frac))
         if len(self.values) < 2:
@@ -194,14 +217,26 @@ class Sparkline(QWidget):
                 fill.lineTo(x, y)
         fill.lineTo(w, h)
         fill.closeSubpath()
-        fill_color = QColor(self.color)
-        fill_color.setAlpha(45)
-        painter.fillPath(fill, fill_color)
-        pen = QPen(self.color, 1.6)
+        fill_gradient = QLinearGradient(0, 0, 0, h)
+        top_color = QColor(self.color)
+        top_color.setAlpha(70)
+        bottom_color = QColor(self.color)
+        bottom_color.setAlpha(0)
+        fill_gradient.setColorAt(0.0, top_color)
+        fill_gradient.setColorAt(1.0, bottom_color)
+        painter.fillPath(fill, fill_gradient)
+        pen = QPen(self.color, 1.8)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         painter.setPen(pen)
         painter.drawPath(path)
         last_x = (len(self.values) - 1) * step
         last_y = h - 3 - (max(0.0, min(top, self.values[-1])) / top) * (h - 6)
+        halo = QColor(self.color)
+        halo.setAlpha(60)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(halo)
+        painter.drawEllipse(int(last_x) - 5, int(last_y) - 5, 10, 10)
         painter.setBrush(self.color)
         painter.drawEllipse(int(last_x) - 2, int(last_y) - 2, 4, 4)
         painter.end()
@@ -270,31 +305,39 @@ def render_markdown(text: str) -> str:
         return f"\x00CODE{len(code_blocks) - 1}\x00"
 
     escaped = re.sub(r"```[a-zA-Z0-9_+-]*\n?(.*?)```", stash, escaped, flags=re.S)
-    escaped = re.sub(r"`([^`\n]+)`", r"<code style='background:rgba(0,212,255,0.12);padding:1px 4px;border-radius:3px;color:#8fe9ff'>\1</code>", escaped)
-    escaped = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", escaped)
+    escaped = re.sub(r"`([^`\n]+)`", r"<code style='background:rgba(0,212,255,0.10);padding:1px 5px;color:#9be9ff;font-family:Consolas,monospace;font-size:12px'>\1</code>", escaped)
+    escaped = re.sub(r"\*\*([^*]+)\*\*", r"<b style='color:#f4fcff'>\1</b>", escaped)
     escaped = re.sub(r"(?<!\w)\*([^*\n]+)\*(?!\w)", r"<i>\1</i>", escaped)
-    escaped = re.sub(r"\[([^\]]+)\]\((https?://[^)]+)\)", r"<a href='\2' style='color:#00d4ff'>\1</a>", escaped)
+    escaped = re.sub(r"\[([^\]]+)\]\((https?://[^)]+)\)", r"<a href='\2' style='color:#4fe0ff;text-decoration:none'>\1</a>", escaped)
     lines = escaped.split("\n")
     out: list[str] = []
     in_list = False
     for line in lines:
         stripped = line.strip()
-        if stripped.startswith("### "):
+        if re.match(r"^(-{3,}|\*{3,})$", stripped):
             if in_list:
                 out.append("</ul>"); in_list = False
-            out.append(f"<div style='color:#8fe9ff;font-weight:600;margin-top:6px'>{stripped[4:]}</div>")
+            out.append("<div style='color:rgba(120,200,255,0.22);margin:8px 0'>────────────────────────</div>")
+        elif stripped.startswith("### "):
+            if in_list:
+                out.append("</ul>"); in_list = False
+            out.append(f"<div style='color:#9be9ff;font-weight:700;font-size:12px;letter-spacing:1px;margin-top:8px'>{stripped[4:]}</div>")
         elif stripped.startswith("## "):
             if in_list:
                 out.append("</ul>"); in_list = False
-            out.append(f"<div style='color:#8fe9ff;font-weight:700;font-size:14px;margin-top:8px'>{stripped[3:]}</div>")
+            out.append(f"<div style='color:#bfefff;font-weight:700;font-size:13px;letter-spacing:1px;margin-top:10px'>{stripped[3:]}</div>")
         elif stripped.startswith("# "):
             if in_list:
                 out.append("</ul>"); in_list = False
-            out.append(f"<div style='color:#ffffff;font-weight:700;font-size:15px;margin-top:8px'>{stripped[2:]}</div>")
+            out.append(f"<div style='color:#ffffff;font-weight:700;font-size:15px;letter-spacing:1px;margin-top:10px'>{stripped[2:]}</div>")
         elif re.match(r"^[-*] ", stripped):
             if not in_list:
-                out.append("<ul style='margin:2px 0 2px 4px'>"); in_list = True
-            out.append(f"<li>{stripped[2:]}</li>")
+                out.append("<ul style='margin:3px 0 3px 6px'>"); in_list = True
+            out.append(f"<li style='margin:2px 0'>{stripped[2:]}</li>")
+        elif re.match(r"^> ", stripped):
+            if in_list:
+                out.append("</ul>"); in_list = False
+            out.append(f"<div style='color:#9fc6dd;border-left:2px solid rgba(0,212,255,0.5);padding:2px 8px;margin:4px 0'>{stripped[2:]}</div>")
         else:
             if in_list:
                 out.append("</ul>"); in_list = False
@@ -303,6 +346,6 @@ def render_markdown(text: str) -> str:
         out.append("</ul>")
     html = "".join(out)
     for index, block in enumerate(code_blocks):
-        block_html = _html.escape(block)
-        html = html.replace(f"\x00CODE{index}\x00", f"<pre style='background:rgba(0,20,32,0.9);border:1px solid rgba(0,212,255,0.2);border-radius:6px;padding:8px;color:#bfeaff;font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap'>{block_html}</pre>")
+        block_html = block.rstrip("\n")  # already HTML-escaped when the fence was stashed
+        html = html.replace(f"\x00CODE{index}\x00", f"<pre style='background:rgba(3,14,24,0.95);border-left:2px solid #35dcff;padding:9px 11px;color:#c9efff;font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap'>{block_html}</pre>")
     return html
