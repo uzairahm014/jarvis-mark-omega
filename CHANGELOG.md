@@ -2,6 +2,15 @@
 
 All notable changes to J.A.R.V.I.S. MARK OMEGA.
 
+## 1.0.8 — 2026-12-24
+
+### Update launcher fix (found by the installed-update test)
+- The batch file that swaps in the new files is now started with null standard handles. A
+  windowed build has no usable console handles, so `cmd.exe` stopped at its first console
+  command (the update download finished, the app closed and nothing else happened).
+- The script now removes the whole staging folder after the swap, not only the inner app folder.
+- Added a test for the launcher arguments and the staging cleanup.
+
 ## 1.0.7 — 2026-12-24
 
 ### Verified installed build

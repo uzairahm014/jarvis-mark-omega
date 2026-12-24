@@ -1,6 +1,7 @@
 """Tests for the self-update helpers (app/core/updater.py)."""
 from __future__ import annotations
 
+import shutil
 import zipfile
 from pathlib import Path
 
@@ -41,6 +42,7 @@ def test_update_script_uses_single_windows_line_breaks(tmp_path):
     assert lines[0] == "@echo off"
     assert ":wait" in lines
     assert any("robocopy.exe" in line and '"%SRC%" "%DST%"' in line for line in lines)
+    assert any("rmdir.exe" in line and '"%STAGE%"' in line for line in lines)
     assert 'start "" "%EXE%"' in lines
 
     target = tmp_path / "script.cmd"
@@ -49,6 +51,44 @@ def test_update_script_uses_single_windows_line_breaks(tmp_path):
     raw = target.read_bytes()
     assert b"\r\r\n" not in raw
     assert raw.count(b"\r\n") == len(lines) - 1
+
+
+def test_apply_update_starts_the_script_with_null_standard_handles(tmp_path, monkeypatch):
+    import subprocess
+
+    app_dir = tmp_path / "app"
+    app_dir.mkdir()
+    (app_dir / updater.EXE_NAME).write_bytes(b"old")
+    archive_path = tmp_path / "update.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr(f"JARVIS-MARK-OMEGA/{updater.EXE_NAME}", "new")
+
+    calls = []
+
+    class FakePopen:
+        def __init__(self, args, **kwargs):
+            calls.append((args, kwargs))
+
+    monkeypatch.setattr(updater.subprocess, "Popen", FakePopen)
+    script = None
+    try:
+        script = updater.apply_update(archive_path, app_dir=app_dir, exe_path=app_dir / updater.EXE_NAME)
+    finally:
+        args, kwargs = calls[0]
+        assert args[0] == "cmd.exe" and args[1] == "/c" and args[2] == str(script)
+        assert kwargs["stdin"] == subprocess.DEVNULL
+        assert kwargs["stdout"] == subprocess.DEVNULL
+        assert kwargs["stderr"] == subprocess.DEVNULL
+        assert kwargs["cwd"] == str(app_dir)
+        text = script.read_bytes().decode("utf-8")
+        lines = text.split("\r\n")
+        stage_line = [line for line in lines if line.startswith('set "STAGE=')][0]
+        stage_dir = Path(stage_line[len('set "STAGE='):-1])
+        assert stage_dir.name.startswith("jarvis_update_stage_")
+        assert any('"%STAGE%"' in line and "rmdir.exe" in line for line in lines)
+        assert any('"%SRC%"' in line and "robocopy.exe" in line for line in lines)
+        script.unlink(missing_ok=True)
+        shutil.rmtree(stage_dir, ignore_errors=True)
 
 
 def test_apply_update_rejects_folders_without_the_app_exe(tmp_path):

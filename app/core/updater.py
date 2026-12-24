@@ -117,15 +117,17 @@ def download_update(release: dict, progress=None) -> Path:
     return download_zip(url, folder, progress)
 
 
-def build_update_script(source: Path, app_dir: Path, exe_path: Path) -> str:
+def build_update_script(source: Path, app_dir: Path, exe_path: Path, stage: Path | None = None) -> str:
     """Return the text of the batch file that swaps in the update after JARVIS exits."""
     sys_dir = r"%SystemRoot%\System32"
+    stage_dir = stage or source.parent
     lines = [
         "@echo off",
         "setlocal",
         f'set "SRC={source}"',
         f'set "DST={app_dir}"',
         f'set "EXE={exe_path}"',
+        f'set "STAGE={stage_dir}"',
         "rem Wait for the running JARVIS copy to exit before replacing its files.",
         ":wait",
         f'"{sys_dir}\\tasklist.exe" /FI "IMAGENAME eq {EXE_NAME}" 2>nul | "{sys_dir}\\find.exe" /I "{EXE_NAME}" >nul',
@@ -135,19 +137,19 @@ def build_update_script(source: Path, app_dir: Path, exe_path: Path) -> str:
         ")",
         f'"{sys_dir}\\robocopy.exe" "%SRC%" "%DST%" /E /IS /IT /R:20 /W:1 /NFL /NDL /NJH /NJS /NP >nul',
         'start "" "%EXE%"',
-        f'"{sys_dir}\\rmdir.exe" /S /Q "%SRC%" >nul 2>nul',
+        f'"{sys_dir}\\rmdir.exe" /S /Q "%STAGE%" >nul 2>nul',
         'del "%~f0" >nul 2>nul',
         "",
     ]
     return "\r\n".join(lines)
 
 
-def _write_script(source: Path, app_dir: Path, exe_path: Path) -> Path:
+def _write_script(source: Path, app_dir: Path, exe_path: Path, stage: Path | None = None) -> Path:
     script = Path(tempfile.gettempdir()) / f"jarvis_update_{os.getpid()}.cmd"
     # newline="" keeps the \r\n above as single line breaks; text mode would write \r\r\n,
     # which makes cmd.exe misread the labels and the blocks in this file.
     with open(script, "w", encoding="utf-8", newline="") as handle:
-        handle.write(build_update_script(source, app_dir, exe_path))
+        handle.write(build_update_script(source, app_dir, exe_path, stage))
     return script
 
 
@@ -179,7 +181,17 @@ def apply_update(zip_path: Path, app_dir: Path | None = None, exe_path: Path | N
             shutil.rmtree(stage, ignore_errors=True)
             raise RuntimeError("The update file does not contain JARVIS-MARK-OMEGA.exe.")
 
-    script = _write_script(root, app_dir, app_dir / EXE_NAME)
+    script = _write_script(root, app_dir, app_dir / EXE_NAME, stage)
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
-    subprocess.Popen(["cmd.exe", "/c", str(script)], cwd=str(app_dir), creationflags=flags, close_fds=True)
+    # The app is a windowed build, so its own standard handles are not usable for a child.
+    # Give the script null handles, otherwise cmd.exe stops on its first console command.
+    subprocess.Popen(
+        ["cmd.exe", "/c", str(script)],
+        cwd=str(app_dir),
+        creationflags=flags,
+        close_fds=True,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
     return script
