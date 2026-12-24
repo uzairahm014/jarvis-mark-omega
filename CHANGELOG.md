@@ -9,6 +9,9 @@ All notable changes to J.A.R.V.I.S. MARK OMEGA.
   right after the restart.
 - The startup update check retries once before it gives up, and a tray message appears when an
   update is found while the main window is hidden.
+- The setup program now closes a running JARVIS copy (its window first, then the process tree if
+  needed) before it replaces files, so an install or upgrade never stops at a "files in use"
+  prompt, in normal or silent mode.
 
 ## 1.0.4 — 2026-12-24
 

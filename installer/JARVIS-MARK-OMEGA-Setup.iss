@@ -54,3 +54,36 @@ Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName} now"; Flags
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}"
+
+[Code]
+function JarvisRunning(): Boolean;
+var
+  ResultCode: Integer;
+begin
+  Exec(ExpandConstant('{cmd}'), '/C tasklist /FI "IMAGENAME eq JARVIS-MARK-OMEGA.exe" 2>nul | find /I "JARVIS-MARK-OMEGA.exe" >nul', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Result := (ResultCode = 0);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode, I: Integer;
+begin
+  Result := '';
+  if JarvisRunning() then
+  begin
+    { Ask the running JARVIS window to close first. }
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM JARVIS-MARK-OMEGA.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    for I := 1 to 16 do
+    begin
+      Sleep(250);
+      if not JarvisRunning() then
+        Break;
+    end;
+    if JarvisRunning() then
+    begin
+      { Still open: close JARVIS and its WebEngine helper processes. }
+      Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM JARVIS-MARK-OMEGA.exe /T /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+      Sleep(1000);
+    end;
+  end;
+end;
