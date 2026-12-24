@@ -93,9 +93,9 @@ class TasksView(QWidget):
     def _placeholder(title: str, body: str, hint: str = "") -> str:
         html = [f"<div style='padding:26px 22px'>",
                 f"<div style='color:#8fe9ff;font-size:12px;font-weight:700;letter-spacing:2px'>{title}</div>",
-                f"<div style='color:#8aa7bd;font-size:12px;margin-top:8px;line-height:1.5'>{body}</div>"]
+                f"<div style='color:#9dbacd;font-size:12.5px;margin-top:8px;line-height:1.5'>{body}</div>"]
         if hint:
-            html.append(f"<div style='color:#6f8da3;font-size:11px;margin-top:12px;padding:10px 12px;background:rgba(4,14,24,0.7);border-left:2px solid rgba(0,212,255,0.45);border-radius:6px'>{hint}</div>")
+            html.append(f"<div style='color:#8fb3c9;font-size:11.5px;margin-top:12px;padding:10px 12px;background:rgba(4,14,24,0.7);border-left:2px solid rgba(56,217,255,0.55);border-radius:0px'>{hint}</div>")
         html.append("</div>")
         return "".join(html)
 
@@ -170,12 +170,12 @@ class TasksView(QWidget):
             f"<div style='color:#bfeaff;margin-bottom:10px'>{self._esc(task['objective'])}</div>",
         ]
         if error:
-            html.append(f"<div style='color:#ff8a92;border:1px solid rgba(255,77,90,0.4);border-radius:6px;padding:8px;margin-bottom:8px'>{error}</div>")
+            html.append(f"<div style='color:#ff8a92;border:1px solid rgba(255,77,90,0.4);border-radius:0px;padding:8px;margin-bottom:8px'>{error}</div>")
         html.append("<div style='color:#8fe9ff;font-size:11px;letter-spacing:1.5px;margin:8px 0 4px'>PLAN & PROGRESS</div>")
         html.append("".join(rows) or "<div style='color:#6f8da3'>Plan not built yet.</div>")
         if result:
             html.append("<div style='color:#8fe9ff;font-size:11px;letter-spacing:1.5px;margin:10px 0 4px'>RESULT</div>")
-            html.append(f"<pre style='white-space:pre-wrap;color:#dcefff;font-family:Consolas,monospace;font-size:11px;background:rgba(0,20,32,0.5);padding:8px;border-radius:6px'>{result}</pre>")
+            html.append(f"<pre style='white-space:pre-wrap;color:#dcefff;font-family:Consolas,monospace;font-size:11px;background:rgba(0,20,32,0.5);padding:8px;border-left:2px solid rgba(56,217,255,0.5);border-radius:0px'>{result}</pre>")
         if logs:
             html.append("<div style='color:#8fe9ff;font-size:11px;letter-spacing:1.5px;margin:10px 0 4px'>LOG</div>")
             html.append(logs)

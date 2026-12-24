@@ -7,14 +7,16 @@ import threading
 import time
 from typing import Any
 
-from PySide6.QtCore import Qt, QTimer, Slot
+from PySide6.QtCore import Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QFont, QIcon, QKeySequence, QPainter, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QMainWindow, QMenu, QMessageBox, QPushButton, QSplitter,
                                QStackedWidget, QSystemTrayIcon, QVBoxLayout, QWidget)
 
+from .. import __version__
 from ..core.events import (ACTIVITY, ASSISTANT_DELTA, ASSISTANT_MESSAGE, FACE_EVENT, MONITOR_SAMPLE, NOTIFY,
                            ROUTINE_FIRED, STATE_CHANGED, SYSTEM_ALERT, TASK_UPDATED, TRANSCRIPT, USER_MESSAGE)
+from ..core.updater import apply_update, check_for_update, download_update, is_frozen
 from .overlay import CompactWindow, MiniOverlay
 from .panels.monitor_panel import MonitorPanel
 from .views.command_view import CommandView
@@ -48,6 +50,12 @@ def _make_icon() -> QIcon:
 
 
 class MainWindow(QMainWindow):
+    # Self-update results, sent from worker threads to the UI thread.
+    update_available = Signal(dict)
+    update_progress = Signal(int, int)
+    update_failed = Signal(str)
+    update_ready = Signal(str)
+
     def __init__(self, ctx):
         super().__init__()
         self.ctx = ctx
@@ -60,6 +68,8 @@ class MainWindow(QMainWindow):
         self._compact: CompactWindow | None = None
         self._overlay: MiniOverlay | None = None
         self._closing = False
+        self._update_info: dict | None = None
+        self._update_busy = False
 
         self.setWindowTitle("J.A.R.V.I.S. MARK OMEGA")
         self.setWindowIcon(_make_icon())
@@ -77,6 +87,12 @@ class MainWindow(QMainWindow):
         self._build_tray()
         self._restore_state()
         self._connect_local_timers()
+        self.update_available.connect(self._on_update_available)
+        self.update_progress.connect(self._on_update_progress)
+        self.update_failed.connect(self._on_update_failed)
+        self.update_ready.connect(self._on_update_ready)
+        self.settings_view.update_requested.connect(self._manual_check_updates)
+        self.settings_view.update_install_requested.connect(self._start_install)
 
     # =================================================================
     # Windows title bar
@@ -126,6 +142,14 @@ class MainWindow(QMainWindow):
         self.clock_label.setObjectName("Clock")
         hl.addWidget(self.clock_label)
         hl.addSpacing(12)
+        self.update_btn = QPushButton("UPDATE")
+        self.update_btn.setObjectName("HeaderBtn")
+        self.update_btn.setProperty("tone", "update")
+        self.update_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.update_btn.setToolTip("Download the new version and restart JARVIS")
+        self.update_btn.setVisible(False)
+        self.update_btn.clicked.connect(self._start_install)
+        hl.addWidget(self.update_btn)
         self.gaming_header_btn = QPushButton("GAMING")
         self.gaming_header_btn.setObjectName("HeaderBtn")
         self.gaming_header_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -864,3 +888,99 @@ class MainWindow(QMainWindow):
         except Exception:
             log.exception("Shutdown error")
         event.accept()
+
+    # =================================================================
+    # Self-update
+    # =================================================================
+    def auto_check_updates(self) -> None:
+        """Silent update check at startup. Only the installed Windows build can update itself."""
+        if self._update_busy or not is_frozen():
+            return
+        self._spawn_update_check(manual=False)
+
+    def _manual_check_updates(self) -> None:
+        if self._update_busy:
+            return
+        if not is_frozen():
+            self.settings_view.set_update_status(
+                f"Installed version {__version__}. This copy runs from source, so it does not update itself. Install the Windows setup to get automatic updates.")
+            return
+        self.settings_view.set_update_status("Checking GitHub for a new version…")
+        self._spawn_update_check(manual=True)
+
+    def _spawn_update_check(self, manual: bool) -> None:
+        def work() -> None:
+            try:
+                info = check_for_update(__version__)
+            except Exception as exc:
+                log.info("Update check failed: %s", exc)
+                if manual:
+                    self.update_failed.emit(f"Could not check for updates: {exc}")
+                return
+            if info:
+                self.update_available.emit(info)
+            elif manual:
+                self.update_available.emit({"manual": True, "version": ""})
+        threading.Thread(target=work, daemon=True, name="jarvis-update-check").start()
+
+    def _on_update_available(self, info: dict) -> None:
+        version = str(info.get("version") or "")
+        if not version:
+            self._update_info = None
+            self.settings_view.set_update_status(f"You have the latest version ({__version__}).")
+            return
+        self._update_info = info
+        self.update_btn.setText(f"UPDATE v{version}")
+        self.update_btn.setEnabled(True)
+        self.update_btn.setVisible(True)
+        self.settings_view.set_update_status(
+            f"Version {version} is available. Installed version: {__version__}. Press INSTALL UPDATE NOW to download it and restart JARVIS.")
+        self.settings_view.set_update_ready(True)
+
+    def _start_install(self) -> None:
+        if self._update_busy:
+            return
+        info = self._update_info
+        if not info or not info.get("zip_url"):
+            self.settings_view.set_update_status(f"You have the latest version ({__version__})." if not info else "This release has no update file yet. Try again in a few minutes.")
+            return
+        if not is_frozen():
+            self.settings_view.set_update_status("Only the installed Windows setup can update itself.")
+            return
+        version = info["version"]
+        self._update_busy = True
+        self.update_btn.setEnabled(False)
+        self.update_btn.setText("UPDATING…")
+        self.settings_view.set_update_ready(False)
+        self.settings_view.set_update_status(f"Downloading version {version}… 0%")
+
+        def work() -> None:
+            try:
+                archive = download_update(info, progress=lambda done, total: self.update_progress.emit(done, total))
+                script = apply_update(archive)
+                self.update_ready.emit(str(script))
+            except Exception as exc:
+                log.exception("Update failed")
+                self.update_failed.emit(str(exc))
+        threading.Thread(target=work, daemon=True, name="jarvis-update-install").start()
+
+    def _on_update_progress(self, done: int, total: int) -> None:
+        if not self._update_info:
+            return
+        percent = int(done * 100 / total) if total else 0
+        self.settings_view.set_update_status(f"Downloading version {self._update_info['version']}… {percent}%")
+
+    def _on_update_failed(self, message: str) -> None:
+        self._update_busy = False
+        if self._update_info:
+            self.update_btn.setText(f"UPDATE v{self._update_info['version']}")
+        self.update_btn.setEnabled(True)
+        self.settings_view.set_update_status(f"Update failed: {message}")
+        self.settings_view.set_update_ready(bool(self._update_info))
+
+    def _on_update_ready(self, _script: str) -> None:
+        self._update_busy = False
+        version = self._update_info["version"] if self._update_info else "new"
+        self.update_btn.setText("RESTARTING…")
+        self.settings_view.set_update_status(f"Update ready. JARVIS is restarting as version {version}…")
+        QTimer.singleShot(900, self.close)

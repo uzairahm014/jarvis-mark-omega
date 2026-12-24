@@ -170,6 +170,8 @@ QPushButton#Danger:hover { background: rgba(255, 85, 99, 0.22); border-color: rg
 QPushButton#HeaderBtn { background: rgba(4, 14, 24, 0.7); border: 1px solid rgba(56, 217, 255, 0.18); border-radius: 0px; padding: 5px 10px; font-family: "Cascadia Mono", "Consolas", monospace; font-size: 9px; font-weight: 600; letter-spacing: 1.2px; color: #9fc0d6; }
 QPushButton#HeaderBtn:hover { background: rgba(56, 217, 255, 0.14); color: #ffffff; border-color: rgba(120, 230, 255, 0.6); }
 QPushButton#HeaderBtn:checked { background: rgba(255, 180, 84, 0.18); border-color: #ffb454; color: #ffd58a; }
+QPushButton#HeaderBtn[tone="update"] { border-color: rgba(255, 180, 84, 0.75); background: rgba(255, 180, 84, 0.14); color: #ffd58a; }
+QPushButton#HeaderBtn[tone="update"]:hover { background: rgba(255, 180, 84, 0.3); border-color: #ffd58a; color: #ffffff; }
 QPushButton#Mini { font-family: "Cascadia Mono", "Consolas", monospace; font-size: 8px; font-weight: 700; letter-spacing: 1px; padding: 4px 8px; border-radius: 0px; }
 QPushButton#Mini:checked { color: #9feaff; border-color: rgba(56, 217, 255, 0.7); background: rgba(56, 217, 255, 0.14); }
 QPushButton#Suggestion {
@@ -203,6 +205,7 @@ QLineEdit, QTextEdit, QPlainTextEdit, QSpinBox, QDoubleSpinBox, QComboBox {
     selection-background-color: rgba(56, 217, 255, 0.4);
 }
 QLineEdit:hover, QTextEdit:hover, QPlainTextEdit:hover, QComboBox:hover { border-color: rgba(56, 217, 255, 0.38); }
+QLineEdit:disabled, QTextEdit:disabled, QPlainTextEdit:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled, QComboBox:disabled { color: #6f8da3; background: rgba(3, 11, 20, 0.35); border-color: rgba(56, 217, 255, 0.07); border-bottom-color: rgba(56, 217, 255, 0.1); }
 QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus, QComboBox:focus { border: 1px solid rgba(56, 217, 255, 0.8); background: rgba(4, 15, 26, 0.97); }
 QLineEdit#ChatInput {
     border-radius: 0px;

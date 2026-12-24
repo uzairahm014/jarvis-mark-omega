@@ -5,11 +5,12 @@ import sys
 import threading
 import time
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QFrame, QGroupBox,
                                QHBoxLayout, QLabel, QLineEdit, QListWidget, QMessageBox, QPlainTextEdit,
                                QPushButton, QScrollArea, QSlider, QSpinBox, QTabWidget, QVBoxLayout, QWidget)
 
+from ... import __version__
 from ...core.permissions import ALL_PERMISSIONS
 from ...voice.audio_engine import list_input_devices, list_output_devices
 
@@ -32,6 +33,9 @@ def _group(title: str) -> tuple[QGroupBox, QFormLayout]:
 
 
 class SettingsView(QWidget):
+    update_requested = Signal()
+    update_install_requested = Signal()
+
     def __init__(self, ctx, parent=None):
         super().__init__(parent)
         self.ctx = ctx
@@ -719,6 +723,25 @@ class SettingsView(QWidget):
         start_form.addRow(srow)
         layout.addWidget(start_box)
 
+        upd_box, upd_layout = _group("UPDATES")
+        self.update_status = QLabel(
+            f"Installed version {__version__}. JARVIS checks GitHub for a new build when it starts and shows an UPDATE button in the header.")
+        self.update_status.setObjectName("Dim")
+        self.update_status.setWordWrap(True)
+        upd_layout.addRow(self.update_status)
+        urow = QHBoxLayout()
+        self.check_update_btn = QPushButton("CHECK FOR UPDATES")
+        self.check_update_btn.clicked.connect(self.update_requested.emit)
+        self.install_update_btn = QPushButton("INSTALL UPDATE NOW")
+        self.install_update_btn.setObjectName("Primary")
+        self.install_update_btn.setEnabled(False)
+        self.install_update_btn.clicked.connect(self.update_install_requested.emit)
+        urow.addWidget(self.check_update_btn)
+        urow.addWidget(self.install_update_btn)
+        urow.addStretch(1)
+        upd_layout.addRow(urow)
+        layout.addWidget(upd_box)
+
         diag_box, diag_layout = _group("DIAGNOSTICS / LOGS")
         self.diag_view = QPlainTextEdit()
         self.diag_view.setReadOnly(True)
@@ -797,6 +820,12 @@ class SettingsView(QWidget):
         lines.append(f"Permissions: " + ", ".join(f"{p}={self.ctx.permissions.rule(p)}" for p in ("files.delete", "terminal.execute", "webcam", "screen.capture")))
         lines.append(f"Memory items: {self.ctx.memory.count()} | Tasks: {len(self.ctx.agent.list_tasks())} | Routines: {len(self.ctx.routines.list())} | Plugins: {len(self.ctx.plugins.list())}")
         self.diag_view.setPlainText("\n".join(lines))
+
+    def set_update_status(self, text: str) -> None:
+        self.update_status.setText(text)
+
+    def set_update_ready(self, ready: bool) -> None:
+        self.install_update_btn.setEnabled(bool(ready))
 
     def _open_data_folder(self) -> None:
         import os

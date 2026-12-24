@@ -1,9 +1,13 @@
 ; Inno Setup script for J.A.R.V.I.S. MARK OMEGA
 ; Build the application first:  powershell -ExecutionPolicy Bypass -File installer\build_exe.ps1
-; Then compile this file with Inno Setup 6 (ISCC.exe).
+; Then compile this file with Inno Setup 6:  ISCC.exe /DMyAppVersion=1.0.4 installer\JARVIS-MARK-OMEGA-Setup.iss
+; The installer is per-user (no admin prompt) and installs into %LOCALAPPDATA%\Programs so the
+; in-app updater can replace the files later.
 
 #define MyAppName "J.A.R.V.I.S. MARK OMEGA"
-#define MyAppVersion "1.0.0"
+#ifndef MyAppVersion
+  #define MyAppVersion "1.0.4"
+#endif
 #define MyAppExeName "JARVIS-MARK-OMEGA.exe"
 #define MyAppPublisher "JARVIS MARK OMEGA"
 
@@ -16,6 +20,11 @@ DefaultDirName={autopf}\JARVIS MARK OMEGA
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
+CloseApplications=yes
+RestartApplications=no
+VersionInfoVersion={#MyAppVersion}
+VersionInfoProductName={#MyAppName}
+VersionInfoDescription=J.A.R.V.I.S. MARK OMEGA Setup
 OutputDir=Output
 OutputBaseFilename=JARVIS-MARK-OMEGA-Setup
 Compression=lzma2

@@ -59,6 +59,27 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # The installer is attached to the release. Installed copies also update themselves
+      # from the ZIP asset through the in-app updater.
+      - name: Build the Windows installer (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          function Find-Iscc {
+            @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          $iscc = Find-Iscc
+          if (-not $iscc) {
+            choco install innosetup --no-progress -y
+            $iscc = Find-Iscc
+          }
+          if (-not $iscc) { throw "Inno Setup 6 not found" }
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          & $iscc "/DMyAppVersion=$version" "installer\JARVIS-MARK-OMEGA-Setup.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Installer compilation failed" }
+          if (-not (Test-Path installer/Output/JARVIS-MARK-OMEGA-Setup.exe)) { throw "Setup exe missing" }
+          Get-Item installer/Output/JARVIS-MARK-OMEGA-Setup.exe | Select-Object Name, Length
+
       - name: Publish GitHub release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
@@ -66,9 +87,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "${{ github.ref_name }}"
+          $assets = @("dist/JARVIS-MARK-OMEGA-win64.zip", "installer/Output/JARVIS-MARK-OMEGA-Setup.exe")
           $existing = gh release view $tag --json isDraft --jq .isDraft 2>$null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag dist/JARVIS-MARK-OMEGA-win64.zip --clobber
+            gh release upload $tag @assets --clobber
           } else {
-            gh release create $tag dist/JARVIS-MARK-OMEGA-win64.zip --title "J.A.R.V.I.S. MARK OMEGA $tag" --generate-notes
+            gh release create $tag @assets --title "J.A.R.V.I.S. MARK OMEGA $tag" --generate-notes
           }

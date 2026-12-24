@@ -36,6 +36,11 @@ class RoutinesView(QWidget):
         ll.setContentsMargins(12, 12, 12, 12)
         ll.setSpacing(8)
         ll.addWidget(self._label("ROUTINES"))
+        self.empty_hint = QLabel("No routines yet. Build one on the right and press CREATE ROUTINE.")
+        self.empty_hint.setObjectName("Dim")
+        self.empty_hint.setWordWrap(True)
+        self.empty_hint.setStyleSheet("font-size: 11px; color: #7fa3ba; padding: 4px 2px;")
+        ll.addWidget(self.empty_hint)
         self.list = QListWidget()
         self.list.currentItemChanged.connect(self._selection_changed)
         ll.addWidget(self.list, 1)
@@ -128,8 +133,9 @@ class RoutinesView(QWidget):
         actions_label.setToolTip("Available tools: " + ", ".join(ACTION_TOOLS))
         rl.addWidget(actions_label)
         tools_note = QLabel("Tools: " + ", ".join(ACTION_TOOLS))
-        tools_note.setObjectName("FieldLabel")
+        tools_note.setObjectName("Dim")
         tools_note.setWordWrap(True)
+        tools_note.setStyleSheet("font-size: 11px; color: #7fa3ba;")
         rl.addWidget(tools_note)
         self.actions_edit = QPlainTextEdit()
         self.actions_edit.setPlainText(ACTION_EXAMPLE)
@@ -175,9 +181,11 @@ class RoutinesView(QWidget):
 
     def refresh(self) -> None:
         current = self.list.currentItem().data(Qt.ItemDataRole.UserRole) if self.list.currentItem() else None
+        routines = self.ctx.routines.list()
+        self.empty_hint.setVisible(not routines)
         self.list.blockSignals(True)
         self.list.clear()
-        for routine in self.ctx.routines.list():
+        for routine in routines:
             mark = "●" if routine["enabled"] else "○"
             item = QListWidgetItem(f"{mark} #{routine['id']}  {self.ctx.routines.describe(routine)}")
             item.setData(Qt.ItemDataRole.UserRole, routine["id"])

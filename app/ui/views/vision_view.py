@@ -41,7 +41,7 @@ class VisionView(QWidget):
         self.preview = QLabel("Camera is off.\nPress START CAMERA to open the webcam.\nJARVIS will ask for permission the first time.")
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.preview.setMinimumSize(480, 360)
-        self.preview.setStyleSheet("QLabel{background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(6,20,32,0.96), stop:1 rgba(2,8,14,0.98)); border:1px solid rgba(56,217,255,0.22); border-left:2px solid rgba(56,217,255,0.45); border-radius:0px; color:#7c98ad; font-size:12px;}")
+        self.preview.setStyleSheet("QLabel{background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(6,20,32,0.96), stop:1 rgba(2,8,14,0.98)); border:1px solid rgba(56,217,255,0.22); border-left:2px solid rgba(56,217,255,0.45); border-radius:0px; color:#93b4c9; font-size:12.5px;}")
         pv.addWidget(self.preview, 1)
 
         controls = QHBoxLayout()
@@ -107,7 +107,7 @@ class VisionView(QWidget):
         self.backend_label = QLabel("")
         self.backend_label.setObjectName("Dim")
         self.backend_label.setWordWrap(True)
-        self.backend_label.setStyleSheet("font-size: 10px;")
+        self.backend_label.setStyleSheet("font-size: 11px; color: #7fa3ba;")
         sv.addWidget(self.backend_label)
         self._update_backend_label()
 
@@ -117,7 +117,7 @@ class VisionView(QWidget):
         note = QLabel("Enrolment stores face templates only on this PC. Press ENROL, look at the camera, then type a name. No images leave your computer.")
         note.setObjectName("Dim")
         note.setWordWrap(True)
-        note.setStyleSheet("font-size: 10px;")
+        note.setStyleSheet("font-size: 11px; color: #7fa3ba;")
         sv.addWidget(note)
         self.enrol_btn = QPushButton("ENROL FACE FROM CAMERA")
         self.enrol_btn.clicked.connect(self._enrol)
@@ -126,6 +126,11 @@ class VisionView(QWidget):
         people_title = QLabel("ENROLLED PEOPLE")
         people_title.setObjectName("SectionLabel")
         sv.addWidget(people_title)
+        self.people_hint = QLabel("No one enrolled yet. Press ENROL FACE FROM CAMERA to add a person.")
+        self.people_hint.setObjectName("Dim")
+        self.people_hint.setWordWrap(True)
+        self.people_hint.setStyleSheet("font-size: 11px; color: #7fa3ba;")
+        sv.addWidget(self.people_hint)
         self.people_list = QListWidget()
         self.people_list.setMaximumHeight(110)
         sv.addWidget(self.people_list)
@@ -141,7 +146,7 @@ class VisionView(QWidget):
                        "Fist → stop JARVIS speaking · Two fingers → toggle mini overlay")
         gnote.setObjectName("Dim")
         gnote.setWordWrap(True)
-        gnote.setStyleSheet("font-size: 10px;")
+        gnote.setStyleSheet("font-size: 11px; color: #7fa3ba;")
         sv.addWidget(gnote)
         sv.addStretch(1)
         layout.addWidget(side, 1)
@@ -260,8 +265,11 @@ class VisionView(QWidget):
 
     def refresh_people(self) -> None:
         self.people_list.clear()
-        for person in self.ctx.face.people():
+        people = self.ctx.face.people()
+        for person in people:
             self.people_list.addItem(f"{person['name']}  ({person['samples']} samples)")
+        self.people_hint.setVisible(not people)
+        self.people_list.setVisible(bool(people))
 
     def _delete_person(self) -> None:
         item = self.people_list.currentItem()

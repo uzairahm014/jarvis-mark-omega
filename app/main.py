@@ -64,6 +64,8 @@ def main() -> int:
 
     window.show()
     ctx.start_background()
+    if settings.get("app.auto_update", True):
+        window.auto_check_updates()
     if settings.get("voice.enabled", False) and voice.engine.capturing:
         window._update_mic_status()
     return app.exec()

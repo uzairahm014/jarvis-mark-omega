@@ -1,7 +1,7 @@
 # J.A.R.V.I.S. MARK OMEGA — Development Status
 
 Last updated: 2026-12-24
-Version: 1.0.3
+Version: 1.0.4
 Platform: Windows 11 (developed and verified on the target PC: Ryzen 9 9950X3D, RTX 5070 Ti, 32 GB RAM)
 
 ## 1. Current project state
@@ -81,6 +81,13 @@ tts cache, faces, models, tasks, reports).
   bezel (tick ring, arc segments, crosshair, cardinal markers, corner labels); floating chat with
   underline command input, rule-only message slabs and open suggestion rows; open telemetry rows;
   radar rings in the background.
+- Windows installer and self-update: `installer/JARVIS-MARK-OMEGA-Setup.iss` (Inno Setup 6,
+  per-user install, shortcuts, uninstaller) is compiled by CI for every `v*` tag and attached to
+  the release. `app/core/updater.py` checks GitHub releases, downloads the release ZIP with
+  progress and applies it through a small script that replaces files after exit and restarts the
+  app. The header shows an amber UPDATE button when a newer version exists; Settings → System has
+  an UPDATES box with CHECK FOR UPDATES / INSTALL UPDATE NOW. Only the installed build updates
+  itself.
 - Compact window and setup wizard styled to match: HUD header with MARK Ω subtitle, OPEN/close
   buttons and underline input; wizard with HUD backdrop, logo chip, six-step progress rail, large
   uppercase headings, mono field labels, dividers and dark title bar.

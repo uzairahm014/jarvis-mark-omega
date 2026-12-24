@@ -70,7 +70,7 @@ class PluginsView(QWidget):
         rl.addWidget(self.title)
         self.detail = QTextBrowser()
         self.detail.setMinimumHeight(150)
-        rl.addWidget(self.detail, 2)
+        rl.addWidget(self.detail, 1)
         rl.addWidget(self._label("RUN PLUGIN WITH ARGUMENTS (JSON)"))
         self.args = QLineEdit("{}")
         rl.addWidget(self.args)
@@ -80,6 +80,7 @@ class PluginsView(QWidget):
         rl.addWidget(self.run_btn)
         self.result = QTextBrowser()
         self.result.setMaximumHeight(120)
+        self.result.setHtml("<div style='color:#7fa3ba;font-size:11.5px;padding:2px 4px'>The plugin result appears here after you press RUN PLUGIN.</div>")
         rl.addWidget(self.result)
         rl.addWidget(self._label("PLUGIN LOGS"))
         self.logs = QTextBrowser()
@@ -141,7 +142,7 @@ class PluginsView(QWidget):
                   f"<div style='color:#6f8da3;font-size:11px;margin-top:8px'>Version {html.escape(plugin['version'])} · "
                   f"{'enabled' if plugin['enabled'] else 'disabled'} · entry {html.escape(plugin.get('entry', 'plugin.py'))}</div>"
                   f"<div style='margin-top:8px'><span style='color:#8fe9ff'>Permissions:</span> {html.escape(perms)}</div>"
-                  f"<pre style='color:#8fe9ff;font-family:Consolas,monospace;font-size:11px;background:rgba(0,20,32,0.5);padding:8px;border-radius:6px'>{config}</pre>")
+                  f"<pre style='color:#8fe9ff;font-family:Consolas,monospace;font-size:11px;background:rgba(0,20,32,0.5);padding:8px;border-left:2px solid rgba(56,217,255,0.5);border-radius:0px'>{config}</pre>")
         if plugin["permissions"] and not plugin["permissions_ok"]:
             result += "<div style='color:#ff8a92'>This plugin requests unknown permissions and will be blocked.</div>"
         self.detail.setHtml(result)

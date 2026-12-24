@@ -3,20 +3,22 @@
 <head>
 <meta charset="utf-8">
 <style>
-  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#01040a;color:#dcefff;font-family:"Segoe UI",system-ui,sans-serif}
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#02060c;color:#dcefff;font-family:"Segoe UI",system-ui,sans-serif}
   #wrap{position:absolute;inset:0}
   canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
   canvas:active{cursor:grabbing}
   #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
   .city{position:absolute;transform:translate(-50%,-50%);font-size:9px;letter-spacing:1px;color:#8fe9ff;text-shadow:0 0 6px rgba(0,212,255,.9);white-space:nowrap;pointer-events:auto;cursor:pointer}
   .city::before{content:"";display:block;width:5px;height:5px;margin:0 auto 2px;border-radius:50%;background:#00d4ff;box-shadow:0 0 8px #00d4ff}
-  #ui{position:absolute;left:16px;top:16px;display:flex;gap:8px;z-index:5}
-  #ui input{background:rgba(6,18,28,.85);border:1px solid rgba(0,212,255,.35);color:#dcefff;border-radius:8px;padding:8px 12px;font-size:12px;outline:none;width:220px}
-  #ui button{background:rgba(0,212,255,.12);border:1px solid rgba(0,212,255,.5);color:#8fe9ff;border-radius:8px;padding:8px 14px;font-size:11px;letter-spacing:1.5px;cursor:pointer}
-  #ui button:hover{background:rgba(0,212,255,.25)}
-  #info{position:absolute;right:16px;top:16px;width:260px;background:rgba(5,16,26,.88);border:1px solid rgba(0,212,255,.28);border-radius:12px;padding:14px;z-index:5;backdrop-filter:blur(8px);font-size:12px;line-height:1.55;box-shadow:0 12px 34px rgba(0,0,0,.45)}
-  #info h3{margin:0 0 6px;font-size:14px;color:#8fe9ff;letter-spacing:1px;font-weight:600}
-  #info .dim{color:#6f8da3;font-size:10px;letter-spacing:1px;text-transform:uppercase;margin-top:8px}
+  #ui{position:absolute;left:16px;top:16px;display:flex;flex-direction:column;gap:8px;width:224px;z-index:5}
+  #ui .row{display:flex;gap:8px}
+  #ui input{background:rgba(4,14,24,.82);border:1px solid rgba(56,217,255,.26);border-bottom:1px solid rgba(56,217,255,.5);color:#eaf8ff;border-radius:0;padding:8px 12px;font-size:12px;outline:none;width:100%;box-sizing:border-box}
+  #ui input:focus{border-color:rgba(56,217,255,.8)}
+  #ui button{background:rgba(56,217,255,.08);border:1px solid rgba(56,217,255,.34);border-bottom:2px solid rgba(56,217,255,.5);color:#bfeeff;border-radius:0;padding:8px 14px;font-family:"Cascadia Mono",Consolas,monospace;font-size:10px;font-weight:600;letter-spacing:1.5px;cursor:pointer}
+  #ui button:hover{background:rgba(56,217,255,.22);color:#fff;border-color:#6fe9ff}
+  #info{position:absolute;right:16px;top:16px;width:264px;background:rgba(3,11,20,.72);border:none;border-top:1px solid rgba(56,217,255,.34);border-left:2px solid rgba(56,217,255,.6);border-radius:0;padding:14px 16px;z-index:5;backdrop-filter:blur(8px);font-size:12px;line-height:1.55;box-shadow:none}
+  #info h3{margin:0 0 6px;font-family:"Cascadia Mono",Consolas,monospace;font-size:11px;color:#7fe4ff;letter-spacing:2.2px;font-weight:700}
+  #info .dim{color:#7fa3ba;font-size:10px;letter-spacing:1px;text-transform:uppercase;margin-top:8px}
   #info .big{font-size:24px;font-weight:600;color:#fff;margin:2px 0 2px}
   #hint{position:absolute;left:16px;bottom:14px;font-size:10px;letter-spacing:1.5px;color:#4d6b80;text-transform:uppercase}
   #status{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);font-size:10px;letter-spacing:1.5px;color:#8fe9ff;opacity:0;transition:opacity .3s}
@@ -28,8 +30,7 @@
   <div id="labels"></div>
   <div id="ui">
     <input id="q" placeholder="Search a place (e.g. London)…" autocomplete="off">
-    <button id="go">LOCATE</button>
-    <button id="reset">RESET</button>
+    <div class="row"><button id="go">LOCATE</button><button id="reset">RESET</button></div>
   </div>
   <div id="info">
     <h3 id="place">EARTH</h3>

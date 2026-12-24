@@ -2,6 +2,31 @@
 
 All notable changes to J.A.R.V.I.S. MARK OMEGA.
 
+## 1.0.4 — 2026-12-24
+
+### Windows installer and self-update
+- New setup program `JARVIS-MARK-OMEGA-Setup.exe` (Inno Setup 6), built by GitHub Actions for every
+  release tag. It installs for the current user (no admin prompt), adds Start Menu and desktop
+  shortcuts, optional start with Windows, and an uninstaller.
+- Self-update in the installed app: JARVIS checks GitHub for the latest release when it starts. If
+  a newer build exists, an amber UPDATE v… button appears in the header and the Settings → System
+  page shows an UPDATES box with CHECK FOR UPDATES and INSTALL UPDATE NOW. Installing downloads the
+  release ZIP with progress, then a small script waits for the app to exit, replaces the files,
+  starts the new version and deletes itself. Settings, memories and chats stay in place.
+- Source checkouts never modify themselves; the updater only runs in the installed build.
+- Site download buttons now point to the setup program and the FAQ explains updates.
+
+### Page polish from the open-HUD review
+- Earth: CITY FOCUS bar is now an open HUD strip; the globe sits in a bracketed open stage with no
+  box; search field and LOCATE / RESET are stacked so they no longer overlap; info card and
+  controls use sharp HUD corners and brighter text; the note is larger and easier to read.
+- Vision: brighter placeholder and note text; the empty ENROLLED PEOPLE list shows a clear hint.
+- Routines: empty list hint; schedule fields that do not apply to the chosen trigger now dim;
+  the tools list is easier to read.
+- Plugins: the result area shows a short hint before a run; the detail area takes less empty space.
+- Tasks: sharp hint and result slabs with brighter text.
+- Settings: new UPDATES group; disabled fields are dimmed for clarity.
+
 ## 1.0.3 — 2026-12-24
 
 ### Authentic HUD home screen, compact window and setup wizard
