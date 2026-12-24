@@ -10,7 +10,7 @@ from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen, QPixmap, QRadialGradient
 from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ..core.events import bus
 
@@ -33,6 +33,85 @@ class BusBridge(QObject):
             self.event.emit(event, payload)
         except Exception:
             pass
+
+
+def draw_hud_brackets(painter: QPainter, rect, color: QColor, size: int = 14, width: float = 1.6, inset: int = 0) -> None:
+    """Draw four HUD corner brackets inside rect."""
+    r = rect.adjusted(inset, inset, -inset, -inset)
+    x1, y1, x2, y2 = r.left(), r.top(), r.right(), r.bottom()
+    pen = QPen(color, width)
+    pen.setCapStyle(Qt.PenCapStyle.SquareCap)
+    painter.setPen(pen)
+    painter.drawLine(x1, y1, x1 + size, y1)
+    painter.drawLine(x1, y1, x1, y1 + size)
+    painter.drawLine(x2 - size, y1, x2, y1)
+    painter.drawLine(x2, y1, x2, y1 + size)
+    painter.drawLine(x1, y2, x1 + size, y2)
+    painter.drawLine(x1, y2 - size, x1, y2)
+    painter.drawLine(x2 - size, y2, x2, y2)
+    painter.drawLine(x2, y2 - size, x2, y2)
+
+
+class HudFrame(QFrame):
+    """QFrame with painted HUD corner brackets on top of its QSS panel style."""
+
+    def __init__(self, parent=None, accent: str = "#38d9ff", bracket_size: int = 14, bracket_alpha: int = 200):
+        super().__init__(parent)
+        self._hud_accent = QColor(accent)
+        self._hud_bracket_size = int(bracket_size)
+        self._hud_bracket_alpha = int(bracket_alpha)
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        color = QColor(self._hud_accent)
+        color.setAlpha(self._hud_bracket_alpha)
+        draw_hud_brackets(painter, self.rect(), color, self._hud_bracket_size, 1.6, inset=1)
+        painter.end()
+
+
+class HudRoot(QWidget):
+    """Main window background: space gradient, HUD grid, edge ticks and corner brackets."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        w, h = max(1, self.width()), max(1, self.height())
+        painter.fillRect(self.rect(), QColor("#02060c"))
+        glow = QRadialGradient(w * 0.5, -h * 0.18, max(w, h) * 1.08)
+        glow.setColorAt(0.0, QColor(14, 76, 112, 175))
+        glow.setColorAt(0.34, QColor(6, 30, 48, 130))
+        glow.setColorAt(0.72, QColor(3, 11, 19, 60))
+        glow.setColorAt(1.0, QColor(2, 6, 12, 0))
+        painter.fillRect(self.rect(), glow)
+        # second low glow bottom-right
+        glow2 = QRadialGradient(w * 0.9, h * 0.95, max(w, h) * 0.55)
+        glow2.setColorAt(0.0, QColor(6, 46, 76, 60))
+        glow2.setColorAt(1.0, QColor(2, 6, 12, 0))
+        painter.fillRect(self.rect(), glow2)
+        # HUD grid
+        painter.setPen(QPen(QColor(90, 180, 230, 13), 1))
+        step = 56
+        for x in range(0, w, step):
+            painter.drawLine(x, 0, x, h)
+        for y in range(0, h, step):
+            painter.drawLine(0, y, w, y)
+        # edge ruler ticks (top and left)
+        painter.setPen(QPen(QColor(56, 217, 255, 70), 1))
+        for x in range(28, w, 112):
+            painter.drawLine(x, 0, x, 6)
+            painter.drawLine(x, h - 1, x, h - 7)
+        for y in range(28, h, 112):
+            painter.drawLine(0, y, 6, y)
+            painter.drawLine(w - 1, y, w - 7, y)
+        # corner brackets
+        draw_hud_brackets(painter, self.rect(), QColor(56, 217, 255, 120), 24, 2, inset=3)
+        painter.end()
 
 
 class ReactorView(QWebEngineView):

@@ -40,6 +40,22 @@ def main() -> int:
 
     window = MainWindow(ctx)
 
+    # Full-screen HUD boot sequence (skip with JARVIS_NO_BOOT=1 or app.boot_animation=false).
+    boot_enabled = bool(settings.get("app.boot_animation", True)) and os.environ.get("JARVIS_NO_BOOT") != "1"
+    if boot_enabled and os.environ.get("QT_QPA_PLATFORM", "") != "offscreen":
+        # Closing the boot dialog must not end the app before the main window shows.
+        previous_quit = app.quitOnLastWindowClosed()
+        app.setQuitOnLastWindowClosed(False)
+        try:
+            from app.ui.boot_screen import BootScreen, collect_boot_info
+            boot = BootScreen(collect_boot_info(ctx, voice), duration_ms=int(settings.get("app.boot_duration_ms", 5200)))
+            boot.start()
+            boot.exec()
+        except Exception:
+            logging.getLogger("jarvis").exception("Boot screen failed; starting normally")
+        finally:
+            app.setQuitOnLastWindowClosed(previous_quit)
+
     if settings.get("app.first_run", True):
         wizard = SetupWizard(ctx, window)
         wizard.exec()

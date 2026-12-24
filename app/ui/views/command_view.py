@@ -8,11 +8,11 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton,
                                QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
-from ..widgets import AudioVisualizer, ReactorView, render_markdown
+from ..widgets import AudioVisualizer, HudFrame, ReactorView, render_markdown
 
 STATE_COLORS = {
-    "idle": "#73899d", "listening": "#35dcff", "thinking": "#9be9ff", "speaking": "#35dcff",
-    "executing": "#37e6a2", "warning": "#ffb020", "critical": "#ff4d5a", "sleep": "#4d6b80",
+    "idle": "#6d8ba1", "listening": "#38d9ff", "thinking": "#9feaff", "speaking": "#38d9ff",
+    "executing": "#35e6a8", "warning": "#ffb454", "critical": "#ff5563", "sleep": "#4d6b80",
 }
 
 SUGGESTIONS = (
@@ -44,7 +44,7 @@ class CommandView(QWidget):
         layout.setSpacing(10)
 
         # --- reactor stage ---
-        stage = QFrame()
+        stage = HudFrame()
         stage.setObjectName("Panel")
         stage.setMinimumHeight(300)
         stage_layout = QVBoxLayout(stage)
@@ -82,10 +82,10 @@ class CommandView(QWidget):
         self.viz.setFixedWidth(220)
         bottom_row.addWidget(self.viz, 0, Qt.AlignmentFlag.AlignBottom)
         stage_layout.addLayout(bottom_row)
-        layout.addWidget(stage, 4)
+        layout.addWidget(stage, 5)
 
         # --- conversation ---
-        convo = QFrame()
+        convo = HudFrame()
         convo.setObjectName("Panel")
         convo.setMinimumHeight(240)
         convo_layout = QVBoxLayout(convo)
@@ -381,8 +381,8 @@ class CommandView(QWidget):
                  "executing": "EXECUTING", "warning": "WARNING", "critical": "CRITICAL", "sleep": "SLEEP"}.get(state, state.upper())
         self.state_chip.setText(f"● {label}")
         self.state_chip.setStyleSheet(
-            f"QLabel#StateChip{{border:1px solid {color};border-radius:12px;padding:4px 14px;"
-            f"font-size:9px;font-weight:700;letter-spacing:2px;color:{color};background:rgba(0,212,255,0.07);}}"
+            f"QLabel#StateChip{{border:1px solid {color};border-left:3px solid {color};border-radius:0px;padding:4px 12px;"
+            f"font-family:'Cascadia Mono','Consolas',monospace;font-size:9px;font-weight:700;letter-spacing:2px;color:{color};background:rgba(56,217,255,0.07);}}"
         )
         self.reactor.set_state(state)
 

@@ -7,10 +7,10 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QListWidget, QPushButton, QScrollArea,
                                QVBoxLayout, QWidget)
 
-from ..widgets import MetricBar, Sparkline
+from ..widgets import HudFrame, MetricBar, Sparkline
 
 
-class MonitorPanel(QFrame):
+class MonitorPanel(HudFrame):
     gaming_toggled = Signal(bool)
 
     def __init__(self, ctx, parent=None):
@@ -50,7 +50,7 @@ class MonitorPanel(QFrame):
         layout.setSpacing(9)
 
         def make_card(bar: MetricBar, spark: Sparkline) -> QFrame:
-            card = QFrame()
+            card = HudFrame(bracket_size=10, bracket_alpha=150)
             card.setObjectName("MetricCard")
             cl = QVBoxLayout(card)
             cl.setContentsMargins(10, 8, 10, 6)
@@ -59,17 +59,17 @@ class MonitorPanel(QFrame):
             cl.addWidget(spark)
             return card
 
-        self.cpu_bar = MetricBar("CPU", "#00d4ff")
-        self.cpu_spark = Sparkline(color="#00d4ff")
-        self.ram_bar = MetricBar("MEMORY", "#8fe9ff")
-        self.ram_spark = Sparkline(color="#8fe9ff")
-        self.gpu_bar = MetricBar("GPU", "#37e6a2")
-        self.gpu_spark = Sparkline(color="#37e6a2")
-        self.disk_bar = MetricBar("DISK", "#ffb020")
+        self.cpu_bar = MetricBar("CPU", "#38d9ff")
+        self.cpu_spark = Sparkline(color="#38d9ff")
+        self.ram_bar = MetricBar("MEMORY", "#9feaff")
+        self.ram_spark = Sparkline(color="#9feaff")
+        self.gpu_bar = MetricBar("GPU", "#35e6a8")
+        self.gpu_spark = Sparkline(color="#35e6a8")
+        self.disk_bar = MetricBar("DISK", "#ffb454")
         layout.addWidget(make_card(self.cpu_bar, self.cpu_spark))
         layout.addWidget(make_card(self.ram_bar, self.ram_spark))
         layout.addWidget(make_card(self.gpu_bar, self.gpu_spark))
-        disk_card = QFrame()
+        disk_card = HudFrame(bracket_size=10, bracket_alpha=150)
         disk_card.setObjectName("MetricCard")
         dl = QVBoxLayout(disk_card)
         dl.setContentsMargins(10, 8, 10, 8)

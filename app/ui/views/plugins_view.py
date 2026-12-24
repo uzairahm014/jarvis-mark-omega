@@ -9,6 +9,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QMessageBox, QPushButton, QTextBrowser, QVBoxLayout, QWidget)
 
+from ..widgets import HudFrame
+
 
 class PluginsView(QWidget):
     def __init__(self, ctx, parent=None):
@@ -18,7 +20,7 @@ class PluginsView(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
 
-        left = QFrame()
+        left = HudFrame()
         left.setObjectName("Panel")
         left.setMinimumWidth(290)
         left.setMaximumWidth(360)
@@ -58,7 +60,7 @@ class PluginsView(QWidget):
         ll.addWidget(open_btn)
         layout.addWidget(left, 2)
 
-        right = QFrame()
+        right = HudFrame()
         right.setObjectName("Panel")
         rl = QVBoxLayout(right)
         rl.setContentsMargins(14, 12, 14, 12)

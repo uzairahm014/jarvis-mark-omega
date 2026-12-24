@@ -8,7 +8,7 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QFrame, QHBoxLayout, QInputDialog, QLabel, QListWidget,
                                QPushButton, QVBoxLayout, QWidget)
 
-from ..widgets import frame_to_pixmap
+from ..widgets import HudFrame, frame_to_pixmap
 
 
 class VisionView(QWidget):
@@ -24,7 +24,7 @@ class VisionView(QWidget):
         layout.setSpacing(10)
 
         # --- preview panel ---
-        preview_panel = QFrame()
+        preview_panel = HudFrame()
         preview_panel.setObjectName("Panel")
         pv = QVBoxLayout(preview_panel)
         pv.setContentsMargins(12, 12, 12, 12)
@@ -41,7 +41,7 @@ class VisionView(QWidget):
         self.preview = QLabel("Camera is off.\nPress START CAMERA to open the webcam.\nJARVIS will ask for permission the first time.")
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.preview.setMinimumSize(480, 360)
-        self.preview.setStyleSheet("QLabel{background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(6,20,32,0.96), stop:1 rgba(2,8,14,0.98)); border:1px solid rgba(120,200,255,0.22); border-radius:12px; color:#6d879c; font-size:12px;}")
+        self.preview.setStyleSheet("QLabel{background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(6,20,32,0.96), stop:1 rgba(2,8,14,0.98)); border:1px solid rgba(56,217,255,0.22); border-left:2px solid rgba(56,217,255,0.45); border-radius:0px; color:#7c98ad; font-size:12px;}")
         pv.addWidget(self.preview, 1)
 
         controls = QHBoxLayout()
@@ -65,7 +65,7 @@ class VisionView(QWidget):
         layout.addWidget(preview_panel, 3)
 
         # --- side panel ---
-        side = QFrame()
+        side = HudFrame()
         side.setObjectName("Panel")
         side.setMinimumWidth(290)
         side.setMaximumWidth(340)
@@ -77,7 +77,7 @@ class VisionView(QWidget):
         cap_title.setObjectName("SectionLabel")
         sv.addWidget(cap_title)
 
-        readout = QFrame()
+        readout = HudFrame()
         readout.setObjectName("MetricCard")
         rl = QVBoxLayout(readout)
         rl.setContentsMargins(12, 10, 12, 10)
@@ -174,11 +174,11 @@ class VisionView(QWidget):
     def camera_state(self, running: bool, error: str = "") -> None:
         if running:
             self.cam_state.setText("● CAMERA LIVE")
-            self.cam_state.setStyleSheet("QLabel#StateChip{border:1px solid #37e6a2;border-radius:10px;padding:3px 12px;font-size:10px;letter-spacing:2px;color:#37e6a2;}")
+            self.cam_state.setStyleSheet("QLabel#StateChip{border:1px solid #35e6a8;border-left:3px solid #35e6a8;border-radius:0px;padding:3px 12px;font-family:'Cascadia Mono','Consolas',monospace;font-size:10px;letter-spacing:2px;color:#35e6a8;}")
             self.status_line.setText(f"Camera index {self.ctx.settings.get('vision.webcam_index', 0)} streaming.")
         else:
             self.cam_state.setText("● CAMERA OFF")
-            self.cam_state.setStyleSheet("QLabel#StateChip{border:1px solid rgba(255,77,90,0.5);border-radius:10px;padding:3px 12px;font-size:10px;letter-spacing:2px;color:#ff4d5a;}")
+            self.cam_state.setStyleSheet("QLabel#StateChip{border:1px solid rgba(255,85,99,0.5);border-left:3px solid #ff5563;border-radius:0px;padding:3px 12px;font-family:'Cascadia Mono','Consolas',monospace;font-size:10px;letter-spacing:2px;color:#ff5563;}")
             self.preview.setPixmap(QPixmap())
             self.preview.setText("Camera is off.\nPress START CAMERA to open the webcam.\nJARVIS will ask for permission the first time.")
             if error:

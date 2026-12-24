@@ -1,7 +1,7 @@
 # J.A.R.V.I.S. MARK OMEGA — Development Status
 
-Last updated: 2026-12-23
-Version: 1.0.1
+Last updated: 2026-12-24
+Version: 1.0.2
 Platform: Windows 11 (developed and verified on the target PC: Ryzen 9 9950X3D, RTX 5070 Ti, 32 GB RAM)
 
 ## 1. Current project state
@@ -14,9 +14,12 @@ say so in the UI and in logs.
 - Python 3.12 virtual environment with all core and optional dependencies installed.
 - Application launches, builds the full command-centre window, starts telemetry, routines and
   optional remote server, and shuts down cleanly.
-- Real-display verification: command centre page (live WebGL reactor, live RTX 5070 Ti telemetry,
-  conversation panel) and Earth page (textured WebGL globe, markers, live panels) were launched and
-  screenshotted. Off-screen verification: all eight pages render and save screenshots.
+- Real-display verification: full-screen boot sequence (live arc reactor, boot log with real
+  start-up facts, progress rail, WELCOME BACK, SIR.), command centre page (live WebGL reactor, live
+  RTX 5070 Ti telemetry, conversation panel) and Earth page (textured WebGL globe, markers, live
+  panels) were launched and screenshotted. Off-screen verification: all eight pages render and save
+  screenshots. The HUD pages (command, earth, vision, tasks, memory, routines, plugins, settings),
+  the mini overlay and the boot sequence were captured on the real display and reviewed.
 - Setup wizard verified headlessly through all six pages to FINISH.
 - Automated test suite: **64 tests, all passing** (see section 5).
 
@@ -63,6 +66,15 @@ tts cache, faces, models, tasks, reports).
 - Motion level and optical-flow tracker helpers (`vision/tracking.py`).
 
 ### Phase 5 — Visual system: complete
+- Full-screen boot sequence (`app/ui/boot_screen.py`): live arc reactor canvas, HUD frame, progress
+  rail with percentage and phase, boot log with real start-up facts (tools, memory records and
+  threads, AI link, voice, vision, monitor, data home), WELCOME BACK, SIR. and fade into the
+  command centre. Click or any key skips. Settings: `app.boot_animation`, `app.boot_duration_ms`;
+  environment: `JARVIS_NO_BOOT=1`.
+- HUD interface theme: sharp-cornered panels with painted corner brackets (HudFrame), space-grid
+  and edge-ruler window background (HudRoot), mono data labels with accent bars, angular buttons,
+  inputs, tabs, lists and message slabs, numbered sidebar navigation, dark Windows title bar via
+  DWM attributes.
 - Original WebGL arc reactor HUD (plasma core, 10 rounded coils, bezel ring, segmented arcs,
   tick rings, cardinal brackets, particles, scan beam, progress ring, 8 states, audio level,
   alpha/opacity, palette interpolation).

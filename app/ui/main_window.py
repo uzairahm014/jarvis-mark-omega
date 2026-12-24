@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import sys
 import threading
 import time
 from typing import Any
@@ -24,7 +25,7 @@ from .views.routines_view import RoutinesView
 from .views.settings_view import SettingsView
 from .views.tasks_view import TasksView
 from .views.vision_view import VisionView
-from .widgets import BusBridge
+from .widgets import BusBridge, HudFrame, HudRoot
 
 log = logging.getLogger("jarvis.ui")
 
@@ -78,10 +79,37 @@ class MainWindow(QMainWindow):
         self._connect_local_timers()
 
     # =================================================================
+    # Windows title bar
+    # =================================================================
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if not getattr(self, "_dark_title_done", False):
+            self._dark_title_done = True
+            self._apply_dark_titlebar()
+
+    def _apply_dark_titlebar(self) -> None:
+        """Ask Windows DWM for a dark title bar with the app colours (no-op elsewhere)."""
+        if sys.platform != "win32":
+            return
+        try:
+            import ctypes
+            hwnd = int(self.winId())
+            dwm = ctypes.windll.dwmapi
+            enabled = ctypes.c_int(1)
+            for attr in (20, 19):  # DWMWA_USE_IMMERSIVE_DARK_MODE (Win11 / Win10 20H1 fallback)
+                dwm.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(enabled), ctypes.sizeof(enabled))
+            caption = ctypes.c_int(0x000C0602)  # COLORREF 0x00BBGGRR = #02060c
+            dwm.DwmSetWindowAttribute(hwnd, 35, ctypes.byref(caption), ctypes.sizeof(caption))
+            text = ctypes.c_int(0x00FBF3E6)  # BGR of #e6f3fb
+            dwm.DwmSetWindowAttribute(hwnd, 36, ctypes.byref(text), ctypes.sizeof(text))
+        except Exception:
+            pass
+
+    # =================================================================
     # UI construction
     # =================================================================
     def _build_ui(self) -> None:
-        central = QWidget()
+        central = HudRoot()
         central.setObjectName("Root")
         self.setCentralWidget(central)
         main = QVBoxLayout(central)
@@ -89,7 +117,7 @@ class MainWindow(QMainWindow):
         main.setSpacing(8)
 
         # ---- header strip ----
-        header = QFrame()
+        header = HudFrame()
         header.setObjectName("HeaderStrip")
         hl = QHBoxLayout(header)
         hl.setContentsMargins(16, 8, 12, 8)
@@ -138,7 +166,7 @@ class MainWindow(QMainWindow):
         main.addWidget(self.splitter, 1)
 
         # LEFT
-        self.left_panel = QFrame()
+        self.left_panel = HudFrame()
         self.left_panel.setObjectName("Sidebar")
         self.left_panel.setMinimumWidth(224)
         ll = QVBoxLayout(self.left_panel)
@@ -168,15 +196,15 @@ class MainWindow(QMainWindow):
         ll.addSpacing(4)
 
         self.nav_buttons: dict[str, QPushButton] = {}
-        for key, label, tip in (("command", "⬡  COMMAND CENTRE", "Reactor, conversation and voice"),
-                                ("earth", "◍  EARTH", "Interactive 3D Earth with live weather"),
-                                ("vision", "◉  VISION", "Webcam, faces and hand gestures"),
-                                ("tasks", "▤  TASKS", "Background agent tasks"),
-                                ("memory", "◇  MEMORY", "Long-term memory and knowledge"),
-                                ("routines", "◷  ROUTINES", "Automations, schedules and reminders"),
-                                ("plugins", "⬢  PLUGINS", "Plugin marketplace and logs"),
-                                ("settings", "⚙  SETTINGS", "Providers, voice, security and system")):
-            btn = QPushButton(label)
+        for index, (key, label, tip) in enumerate((("command", "COMMAND CENTRE", "Reactor, conversation and voice"),
+                                ("earth", "EARTH", "Interactive 3D Earth with live weather"),
+                                ("vision", "VISION", "Webcam, faces and hand gestures"),
+                                ("tasks", "TASKS", "Background agent tasks"),
+                                ("memory", "MEMORY", "Long-term memory and knowledge"),
+                                ("routines", "ROUTINES", "Automations, schedules and reminders"),
+                                ("plugins", "PLUGINS", "Plugin marketplace and logs"),
+                                ("settings", "SETTINGS", "Providers, voice, security and system")), start=1):
+            btn = QPushButton(f"{index:02d}   {label}")
             btn.setObjectName("Nav")
             btn.setToolTip(tip)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -259,7 +287,7 @@ class MainWindow(QMainWindow):
         self.splitter.setSizes([270, 900, 310])
 
         # ---- bottom dock ----
-        bottom = QFrame()
+        bottom = HudFrame()
         bottom.setObjectName("Dock")
         dock_layout = QVBoxLayout(bottom)
         dock_layout.setContentsMargins(12, 9, 12, 8)

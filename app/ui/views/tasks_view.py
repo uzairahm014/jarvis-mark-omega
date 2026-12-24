@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidg
                                QPushButton, QTextBrowser, QVBoxLayout, QWidget)
 
 from ...core.events import STATE_CHANGED, bus
+from ..widgets import HudFrame
 
 
 class TasksView(QWidget):
@@ -18,7 +19,7 @@ class TasksView(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
 
-        top = QFrame()
+        top = HudFrame()
         top.setObjectName("Panel")
         tl = QHBoxLayout(top)
         tl.setContentsMargins(12, 10, 12, 10)
@@ -40,7 +41,7 @@ class TasksView(QWidget):
 
         body = QHBoxLayout()
         body.setSpacing(10)
-        left = QFrame()
+        left = HudFrame()
         left.setObjectName("Panel")
         left.setMinimumWidth(270)
         left.setMaximumWidth(330)
@@ -57,7 +58,7 @@ class TasksView(QWidget):
         ll.addWidget(self.list, 1)
         body.addWidget(left)
 
-        right = QFrame()
+        right = HudFrame()
         right.setObjectName("Panel")
         rl = QVBoxLayout(right)
         rl.setContentsMargins(12, 10, 12, 10)

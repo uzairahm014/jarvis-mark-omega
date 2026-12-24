@@ -33,7 +33,7 @@
 
   void main(){
     vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);
-    uv *= 2.35;
+    uv *= 1.90;
     float r = length(uv);
     float ang = atan(uv.y, uv.x);
     float a01 = ang / TAU + 0.5;

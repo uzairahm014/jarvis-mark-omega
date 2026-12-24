@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from ..widgets import EarthView
+from ..widgets import EarthView, HudFrame
 
 
 class EarthPage(QWidget):
@@ -14,7 +14,7 @@ class EarthPage(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
 
-        bar = QFrame()
+        bar = HudFrame()
         bar.setObjectName("Panel")
         bar_layout = QHBoxLayout(bar)
         bar_layout.setContentsMargins(14, 8, 14, 8)

@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, Q
                                QSpinBox, QVBoxLayout, QWidget)
 
 from ...automation.routines import ACTION_TOOLS, TRIGGER_TYPES
+from ..widgets import HudFrame
 
 ACTION_EXAMPLE = json.dumps([
     {"tool": "speak", "args": {"text": "Good morning, sir. Your systems are online."}},
@@ -27,7 +28,7 @@ class RoutinesView(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
 
-        left = QFrame()
+        left = HudFrame()
         left.setObjectName("Panel")
         left.setMinimumWidth(330)
         left.setMaximumWidth(420)
@@ -74,7 +75,7 @@ class RoutinesView(QWidget):
         ll.addLayout(rem_row)
         layout.addWidget(left, 2)
 
-        right = QFrame()
+        right = HudFrame()
         right.setObjectName("Panel")
         rl = QVBoxLayout(right)
         rl.setContentsMargins(14, 12, 14, 12)

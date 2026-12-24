@@ -2,6 +2,22 @@
 
 All notable changes to J.A.R.V.I.S. MARK OMEGA.
 
+## 1.0.2 — 2026-12-24
+
+### HUD interface and boot sequence
+- New full-screen boot sequence at start-up: live arc reactor, HUD frame, progress rail with
+  percentage and phase, real start-up facts (tools, memory records and threads, AI link, voice,
+  vision, monitor, data home), typed boot log and “WELCOME BACK, SIR.” before fading into the
+  command centre. Click or any key skips it. Turn it off with `app.boot_animation` = false or
+  `JARVIS_NO_BOOT=1`; tune it with `app.boot_duration_ms`.
+- Whole app restyled as a sharp-cornered HUD: hairline cyan panels with corner brackets drawn on
+  every panel, metric card and window strip, HUD grid and edge-ruler background, mono data labels
+  with accent bars, angular buttons, inputs, tabs, lists and message slabs, square avatars and
+  scrollbars, numbered sidebar navigation.
+- Command centre: message slabs instead of rounded bubbles; square reactor frame; sharper state
+  chip. Telemetry: bracketed metric cards with the new palette. Compact window and mini overlay
+  use the same HUD frame, with an angular overlay shape.
+
 ## 1.0.1 — 2026-12-23
 
 ### Website

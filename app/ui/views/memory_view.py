@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QComboBox, QFileDialog, QFrame, QHBoxLayout, QLab
                                QSpinBox, QVBoxLayout, QWidget)
 
 from ...memory.long_term import CATEGORIES
+from ..widgets import HudFrame
 
 
 class MemoryView(QWidget):
@@ -22,7 +23,7 @@ class MemoryView(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
 
-        top = QFrame()
+        top = HudFrame()
         top.setObjectName("Panel")
         tl = QHBoxLayout(top)
         tl.setContentsMargins(12, 10, 12, 10)
@@ -43,7 +44,7 @@ class MemoryView(QWidget):
 
         body = QHBoxLayout()
         body.setSpacing(10)
-        left = QFrame()
+        left = HudFrame()
         left.setObjectName("Panel")
         ll = QVBoxLayout(left)
         ll.setContentsMargins(12, 12, 12, 12)
@@ -67,7 +68,7 @@ class MemoryView(QWidget):
         ll.addLayout(row)
         body.addWidget(left, 3)
 
-        right = QFrame()
+        right = HudFrame()
         right.setObjectName("Panel")
         right.setMinimumWidth(300)
         right.setMaximumWidth(380)
