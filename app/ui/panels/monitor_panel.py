@@ -16,7 +16,7 @@ class MonitorPanel(HudFrame):
     def __init__(self, ctx, parent=None):
         super().__init__(parent)
         self.ctx = ctx
-        self.setObjectName("Panel")
+        self.setObjectName("OpenPanel")
         self.setMinimumWidth(250)
 
         outer = QVBoxLayout(self)
@@ -50,7 +50,7 @@ class MonitorPanel(HudFrame):
         layout.setSpacing(9)
 
         def make_card(bar: MetricBar, spark: Sparkline) -> QFrame:
-            card = HudFrame(bracket_size=10, bracket_alpha=150)
+            card = QFrame()
             card.setObjectName("MetricCard")
             cl = QVBoxLayout(card)
             cl.setContentsMargins(10, 8, 10, 6)
@@ -69,7 +69,7 @@ class MonitorPanel(HudFrame):
         layout.addWidget(make_card(self.cpu_bar, self.cpu_spark))
         layout.addWidget(make_card(self.ram_bar, self.ram_spark))
         layout.addWidget(make_card(self.gpu_bar, self.gpu_spark))
-        disk_card = HudFrame(bracket_size=10, bracket_alpha=150)
+        disk_card = QFrame()
         disk_card.setObjectName("MetricCard")
         dl = QVBoxLayout(disk_card)
         dl.setContentsMargins(10, 8, 10, 8)

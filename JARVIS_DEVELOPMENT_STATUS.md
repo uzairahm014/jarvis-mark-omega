@@ -1,7 +1,7 @@
 # J.A.R.V.I.S. MARK OMEGA — Development Status
 
 Last updated: 2026-12-24
-Version: 1.0.2
+Version: 1.0.3
 Platform: Windows 11 (developed and verified on the target PC: Ryzen 9 9950X3D, RTX 5070 Ti, 32 GB RAM)
 
 ## 1. Current project state
@@ -19,7 +19,8 @@ say so in the UI and in logs.
   RTX 5070 Ti telemetry, conversation panel) and Earth page (textured WebGL globe, markers, live
   panels) were launched and screenshotted. Off-screen verification: all eight pages render and save
   screenshots. The HUD pages (command, earth, vision, tasks, memory, routines, plugins, settings),
-  the mini overlay and the boot sequence were captured on the real display and reviewed.
+  the mini overlay, the compact window and the boot sequence were captured and reviewed. The setup
+  wizard was rendered page by page (widget grab) and reviewed after the HUD restyle.
 - Setup wizard verified headlessly through all six pages to FINISH.
 - Automated test suite: **64 tests, all passing** (see section 5).
 
@@ -75,6 +76,14 @@ tts cache, faces, models, tasks, reports).
   and edge-ruler window background (HudRoot), mono data labels with accent bars, angular buttons,
   inputs, tabs, lists and message slabs, numbered sidebar navigation, dark Windows title bar via
   DWM attributes.
+- Authentic open HUD home screen: transparent header, sidebar, dock and telemetry strip with
+  hairline rules and corner brackets; hero arc reactor stage (`ReactorStage`) with painted HUD
+  bezel (tick ring, arc segments, crosshair, cardinal markers, corner labels); floating chat with
+  underline command input, rule-only message slabs and open suggestion rows; open telemetry rows;
+  radar rings in the background.
+- Compact window and setup wizard styled to match: HUD header with MARK Ω subtitle, OPEN/close
+  buttons and underline input; wizard with HUD backdrop, logo chip, six-step progress rail, large
+  uppercase headings, mono field labels, dividers and dark title bar.
 - Original WebGL arc reactor HUD (plasma core, 10 rounded coils, bezel ring, segmented arcs,
   tick rings, cardinal brackets, particles, scan beam, progress ring, 8 states, audio level,
   alpha/opacity, palette interpolation).

@@ -2,6 +2,23 @@
 
 All notable changes to J.A.R.V.I.S. MARK OMEGA.
 
+## 1.0.3 — 2026-12-24
+
+### Authentic HUD home screen, compact window and setup wizard
+- Command Centre is now an open HUD instead of boxed panels: transparent header, sidebar, dock and
+  telemetry strip with hairline rules and corner brackets; a large hero arc reactor stage with a
+  painted HUD bezel (tick ring, four glowing arc segments, crosshair, cardinal markers and corner
+  labels); floating chat with underline input, rule-only message slabs and open suggestion rows;
+  telemetry readouts as open rows with accent bars and no card boxes; faint radar rings in the
+  window background; sidebar items numbered 01–08.
+- Compact window: HUD header with title, MARK Ω · COMPACT subtitle, compact OPEN / close buttons,
+  divider, state chip and underline command input; wider body so labels no longer clip.
+- Setup wizard: HUD backdrop (glow, grid, edge ticks, corner brackets), logo chip, title, six-step
+  progress rail, STEP x / 6 label, large uppercase page headings with rules, mono field labels,
+  dividers above the page and above the navigation, dark Windows title bar.
+- Shared `apply_dark_titlebar` and `ReactorStage` widgets; site home screenshot refreshed;
+  version 1.0.3.
+
 ## 1.0.2 — 2026-12-24
 
 ### HUD interface and boot sequence

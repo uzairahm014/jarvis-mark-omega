@@ -6,11 +6,11 @@ import time
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QObject, QRectF, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen, QPixmap, QRadialGradient
 from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 from ..core.events import bus
 
@@ -33,6 +33,28 @@ class BusBridge(QObject):
             self.event.emit(event, payload)
         except Exception:
             pass
+
+
+def apply_dark_titlebar(widget) -> None:
+    """Ask Windows DWM for a dark title bar with the app colours (no-op elsewhere)."""
+    import sys
+
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+
+        hwnd = int(widget.winId())
+        dwm = ctypes.windll.dwmapi
+        enabled = ctypes.c_int(1)
+        for attr in (20, 19):  # DWMWA_USE_IMMERSIVE_DARK_MODE (Win11 / Win10 20H1 fallback)
+            dwm.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(enabled), ctypes.sizeof(enabled))
+        caption = ctypes.c_int(0x000C0602)  # COLORREF 0x00BBGGRR = #02060c
+        dwm.DwmSetWindowAttribute(hwnd, 35, ctypes.byref(caption), ctypes.sizeof(caption))
+        text = ctypes.c_int(0x00FBF3E6)  # BGR of #e6f3fb
+        dwm.DwmSetWindowAttribute(hwnd, 36, ctypes.byref(text), ctypes.sizeof(text))
+    except Exception:
+        pass
 
 
 def draw_hud_brackets(painter: QPainter, rect, color: QColor, size: int = 14, width: float = 1.6, inset: int = 0) -> None:
@@ -94,6 +116,12 @@ class HudRoot(QWidget):
         glow2.setColorAt(0.0, QColor(6, 46, 76, 60))
         glow2.setColorAt(1.0, QColor(2, 6, 12, 0))
         painter.fillRect(self.rect(), glow2)
+        # faint radar rings behind the centre column
+        cx, cy = w * 0.5, h * 0.42
+        base = min(w, h)
+        painter.setPen(QPen(QColor(56, 217, 255, 20), 1))
+        for frac in (0.38, 0.56, 0.78, 1.04):
+            painter.drawEllipse(QRectF(cx - base * frac / 2, cy - base * frac / 2, base * frac, base * frac))
         # HUD grid
         painter.setPen(QPen(QColor(90, 180, 230, 13), 1))
         step = 56
@@ -151,6 +179,101 @@ class ReactorView(QWebEngineView):
     def set_progress(self, progress: float | None) -> None:
         arg = "null" if progress is None else f"{max(0.0, min(1.0, progress)):.3f}"
         self._run(f"window.jarvisReactor && jarvisReactor.setProgress({arg})")
+
+
+class ReactorStage(QWidget):
+    """Hero arc reactor with a painted HUD ring: tick bezel, arc brackets, crosshair and labels."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumHeight(250)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.reactor = ReactorView(self, min_size=(180, 180))
+        self.reactor.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.reactor.setStyleSheet("background: transparent; border: none;")
+        self.reactor.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
+        self._state_text = "STANDBY"
+
+    # same API as ReactorView so callers do not change
+    def set_state(self, state: str) -> None:
+        self._state_text = (state or "idle").upper()
+        self.reactor.set_state(state)
+        self.update()
+
+    def set_audio(self, level: float) -> None:
+        self.reactor.set_audio(level)
+
+    def set_progress(self, progress) -> None:
+        self.reactor.set_progress(progress)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        w, h = self.width(), self.height()
+        side = int(min(w, h) * 1.28)
+        cx, cy = w // 2, h // 2
+        self.reactor.setGeometry(cx - side // 2, cy - side // 2, side, side)
+
+    def paintEvent(self, _event) -> None:
+        w, h = self.width(), self.height()
+        if w < 40 or h < 40:
+            return
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        cx, cy = w / 2.0, h / 2.0
+        unit = min(w, h)
+        radius = unit * 0.44
+        outer = radius * 1.05
+
+        # crosshair lines
+        painter.setPen(QPen(QColor(56, 217, 255, 30), 1))
+        painter.drawLine(0, int(cy), w, int(cy))
+        painter.drawLine(int(cx), 0, int(cx), h)
+
+        # rings
+        painter.setPen(QPen(QColor(56, 217, 255, 95), 1.2))
+        painter.drawEllipse(QRectF(cx - radius, cy - radius, 2 * radius, 2 * radius))
+        painter.setPen(QPen(QColor(56, 217, 255, 40), 1))
+        painter.drawEllipse(QRectF(cx - outer, cy - outer, 2 * outer, 2 * outer))
+
+        # tick marks every 5 degrees, longer every 30
+        for deg in range(0, 360, 5):
+            a = math.radians(deg)
+            big = deg % 30 == 0
+            r0 = outer + 4
+            r1 = outer + (17 if big else 9)
+            painter.setPen(QPen(QColor(56, 217, 255, 165 if big else 75), 1.3 if big else 1))
+            painter.drawLine(int(cx + math.cos(a) * r0), int(cy + math.sin(a) * r0),
+                             int(cx + math.cos(a) * r1), int(cy + math.sin(a) * r1))
+
+        # four glowing arc segments around the bezel
+        painter.setPen(QPen(QColor("#38d9ff"), 2))
+        arc_rect = QRectF(cx - outer - 14, cy - outer - 14, 2 * (outer + 14), 2 * (outer + 14))
+        for start in (12, 102, 192, 282):
+            painter.drawArc(arc_rect, int(start * 16), int(30 * 16))
+
+        # cardinal diamond markers
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor("#eafcff"))
+        for deg in (0, 90, 180, 270):
+            a = math.radians(deg)
+            x, y = cx + math.cos(a) * radius, cy + math.sin(a) * radius
+            painter.drawRect(int(x) - 2, int(y) - 4, 4, 8)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+
+        # stage labels
+        font = QFont("Cascadia Mono", 8)
+        font.setWeight(QFont.Weight.DemiBold)
+        font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1.8)
+        painter.setFont(font)
+        painter.setPen(QColor(127, 228, 255, 210))
+        painter.drawText(QRectF(6, 3, w - 12, 16), Qt.AlignmentFlag.AlignLeft, "ARC REACTOR // MK Ω")
+        painter.setPen(QColor(109, 139, 161))
+        painter.drawText(QRectF(6, 3, w - 12, 16), Qt.AlignmentFlag.AlignRight, "SYS 01 · WEBGL")
+        painter.setPen(QColor(127, 228, 255, 200))
+        painter.drawText(QRectF(6, h - 19, w - 12, 16), Qt.AlignmentFlag.AlignLeft, "AUDIO REACTIVE · 8 STATES")
+        painter.setPen(QColor(109, 139, 161))
+        painter.drawText(QRectF(6, h - 19, w - 12, 16), Qt.AlignmentFlag.AlignRight, "PWR BUS STABLE · LINK LOCAL")
+        painter.end()
 
 
 class EarthView(QWebEngineView):

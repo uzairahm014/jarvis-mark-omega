@@ -25,7 +25,7 @@ from .views.routines_view import RoutinesView
 from .views.settings_view import SettingsView
 from .views.tasks_view import TasksView
 from .views.vision_view import VisionView
-from .widgets import BusBridge, HudFrame, HudRoot
+from .widgets import BusBridge, HudFrame, HudRoot, apply_dark_titlebar
 
 log = logging.getLogger("jarvis.ui")
 
@@ -88,22 +88,7 @@ class MainWindow(QMainWindow):
             self._apply_dark_titlebar()
 
     def _apply_dark_titlebar(self) -> None:
-        """Ask Windows DWM for a dark title bar with the app colours (no-op elsewhere)."""
-        if sys.platform != "win32":
-            return
-        try:
-            import ctypes
-            hwnd = int(self.winId())
-            dwm = ctypes.windll.dwmapi
-            enabled = ctypes.c_int(1)
-            for attr in (20, 19):  # DWMWA_USE_IMMERSIVE_DARK_MODE (Win11 / Win10 20H1 fallback)
-                dwm.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(enabled), ctypes.sizeof(enabled))
-            caption = ctypes.c_int(0x000C0602)  # COLORREF 0x00BBGGRR = #02060c
-            dwm.DwmSetWindowAttribute(hwnd, 35, ctypes.byref(caption), ctypes.sizeof(caption))
-            text = ctypes.c_int(0x00FBF3E6)  # BGR of #e6f3fb
-            dwm.DwmSetWindowAttribute(hwnd, 36, ctypes.byref(text), ctypes.sizeof(text))
-        except Exception:
-            pass
+        apply_dark_titlebar(self)
 
     # =================================================================
     # UI construction

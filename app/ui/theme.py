@@ -21,17 +21,16 @@ QWidget#Root { background: transparent; }
 
 /* ---------- HUD panels: sharp corners, hairline borders, bright top-left edge ---------- */
 QWidget#Panel, QFrame#Panel {
-    background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(7, 19, 32, 0.93), stop:0.55 rgba(4, 13, 23, 0.94), stop:1 rgba(2, 8, 15, 0.96));
-    border: 1px solid rgba(56, 217, 255, 0.14);
-    border-top: 1px solid rgba(56, 217, 255, 0.34);
-    border-left: 1px solid rgba(56, 217, 255, 0.26);
+    background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(6, 17, 29, 0.72), stop:0.55 rgba(4, 12, 21, 0.72), stop:1 rgba(2, 8, 15, 0.78));
+    border: 1px solid rgba(56, 217, 255, 0.10);
+    border-top: 1px solid rgba(56, 217, 255, 0.26);
     border-radius: 0px;
 }
+QWidget#OpenPanel, QFrame#OpenPanel { background: transparent; border: none; border-radius: 0px; }
 QFrame#Sidebar {
-    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(6, 18, 31, 0.95), stop:1 rgba(3, 9, 17, 0.97));
-    border: 1px solid rgba(56, 217, 255, 0.14);
-    border-top: 1px solid rgba(56, 217, 255, 0.36);
-    border-left: 1px solid rgba(56, 217, 255, 0.28);
+    background-color: transparent;
+    border: none;
+    border-right: 1px solid rgba(56, 217, 255, 0.16);
     border-radius: 0px;
 }
 QFrame#PanelPlain {
@@ -41,22 +40,21 @@ QFrame#PanelPlain {
     border-radius: 0px;
 }
 QFrame#HeaderStrip {
-    background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(7, 21, 35, 0.94), stop:0.5 rgba(4, 13, 23, 0.93), stop:1 rgba(7, 21, 35, 0.94));
-    border: 1px solid rgba(56, 217, 255, 0.14);
-    border-top: 1px solid rgba(56, 217, 255, 0.36);
-    border-bottom: 1px solid rgba(56, 217, 255, 0.26);
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(56, 217, 255, 0.22);
     border-radius: 0px;
 }
 QFrame#Dock {
-    background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(7, 21, 35, 0.95), stop:0.5 rgba(4, 13, 23, 0.93), stop:1 rgba(7, 21, 35, 0.95));
-    border: 1px solid rgba(56, 217, 255, 0.16);
-    border-top: 1px solid rgba(56, 217, 255, 0.38);
+    background: transparent;
+    border: none;
+    border-top: 1px solid rgba(56, 217, 255, 0.22);
     border-radius: 0px;
 }
 QFrame#MetricCard {
-    background-color: rgba(3, 11, 20, 0.80);
-    border: 1px solid rgba(56, 217, 255, 0.10);
-    border-left: 2px solid rgba(56, 217, 255, 0.34);
+    background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(56, 217, 255, 0.08), stop:0.55 rgba(56, 217, 255, 0.02), stop:1 rgba(56, 217, 255, 0.0));
+    border: none;
+    border-left: 2px solid rgba(56, 217, 255, 0.55);
     border-radius: 0px;
 }
 QFrame#StageGlow {
@@ -117,6 +115,8 @@ QLabel#EmptyTitle { font-family: "Bahnschrift", "Segoe UI", sans-serif; font-siz
 QLabel#EmptyText { font-size: 12px; color: #7c98ad; }
 QLabel#KeyLabel { font-family: "Cascadia Mono", "Consolas", monospace; font-size: 10px; font-weight: 700; letter-spacing: 1.8px; color: #7fe4ff; }
 QLabel#FieldLabel { font-family: "Cascadia Mono", "Consolas", monospace; font-size: 9px; font-weight: 700; letter-spacing: 1.4px; color: #7fa2b8; }
+QLabel#PageHeading { font-family: "Bahnschrift", "Segoe UI", sans-serif; font-size: 27px; font-weight: 700; letter-spacing: 3px; color: #f4fcff; padding-bottom: 10px; border-bottom: 1px solid rgba(56, 217, 255, 0.28); }
+QLabel#WizardText { color: #b9cbdb; font-size: 13.5px; }
 
 /* ---------- buttons ---------- */
 QPushButton {
@@ -174,18 +174,18 @@ QPushButton#Mini { font-family: "Cascadia Mono", "Consolas", monospace; font-siz
 QPushButton#Mini:checked { color: #9feaff; border-color: rgba(56, 217, 255, 0.7); background: rgba(56, 217, 255, 0.14); }
 QPushButton#Suggestion {
     text-align: left;
-    padding: 10px 12px;
+    padding: 9px 12px;
     border-radius: 0px;
-    border: 1px solid rgba(56, 217, 255, 0.14);
-    border-left: 2px solid rgba(56, 217, 255, 0.45);
+    border: none;
+    border-left: 2px solid rgba(56, 217, 255, 0.4);
     font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
     font-size: 11.5px;
     font-weight: 500;
     letter-spacing: 0;
     color: #c6e9fb;
-    background: rgba(4, 15, 26, 0.74);
+    background: transparent;
 }
-QPushButton#Suggestion:hover { background: rgba(56, 217, 255, 0.13); border-color: rgba(56, 217, 255, 0.5); border-left: 2px solid #38d9ff; color: #ffffff; }
+QPushButton#Suggestion:hover { background: rgba(56, 217, 255, 0.09); border-left: 2px solid #38d9ff; color: #ffffff; }
 QPushButton#MicButton { border-radius: 21px; min-width: 42px; max-width: 42px; min-height: 42px; max-height: 42px; padding: 0; font-size: 16px; background: rgba(56, 217, 255, 0.08); border: 1px solid rgba(56, 217, 255, 0.32); border-bottom: 2px solid rgba(56, 217, 255, 0.5); }
 QPushButton#MicButton:hover { background: rgba(56, 217, 255, 0.2); }
 QPushButton#MicButton[on="true"] { background: rgba(56, 217, 255, 0.34); border: 1px solid #6fe9ff; color: #ffffff; }
@@ -206,14 +206,13 @@ QLineEdit:hover, QTextEdit:hover, QPlainTextEdit:hover, QComboBox:hover { border
 QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus, QComboBox:focus { border: 1px solid rgba(56, 217, 255, 0.8); background: rgba(4, 15, 26, 0.97); }
 QLineEdit#ChatInput {
     border-radius: 0px;
-    border: 1px solid rgba(56, 217, 255, 0.22);
-    border-left: 2px solid rgba(56, 217, 255, 0.7);
-    border-bottom: 2px solid rgba(56, 217, 255, 0.4);
-    padding: 11px 16px;
+    border: none;
+    border-bottom: 1px solid rgba(56, 217, 255, 0.45);
+    padding: 10px 8px;
     font-size: 14px;
-    background: rgba(3, 11, 20, 0.94);
+    background: transparent;
 }
-QLineEdit#ChatInput:focus { border: 1px solid rgba(56, 217, 255, 0.85); border-left: 2px solid #38d9ff; background: rgba(4, 15, 27, 0.98); }
+QLineEdit#ChatInput:focus { border: none; border-bottom: 1px solid #38d9ff; background: rgba(56, 217, 255, 0.05); }
 QComboBox::drop-down { border: none; width: 24px; }
 QComboBox QAbstractItemView { background: #04101b; border: 1px solid rgba(56, 217, 255, 0.4); selection-background-color: rgba(56, 217, 255, 0.25); color: #eaf8ff; outline: none; }
 QTextBrowser { background: transparent; border: none; padding: 4px; }
@@ -225,19 +224,19 @@ QListWidget#ChatScroll { background: transparent; border: none; }
 
 /* ---------- message slabs ---------- */
 QFrame#UserBubble {
-    background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(14, 78, 110, 0.92), stop:1 rgba(7, 40, 68, 0.94));
-    border: 1px solid rgba(110, 226, 255, 0.42);
-    border-right: 3px solid #38d9ff;
+    background-color: rgba(56, 217, 255, 0.08);
+    border: none;
+    border-right: 2px solid #38d9ff;
     border-radius: 0px;
 }
 QFrame#AssistantBubble {
-    background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(8, 23, 38, 0.93), stop:1 rgba(3, 11, 20, 0.95));
-    border: 1px solid rgba(56, 217, 255, 0.15);
-    border-left: 3px solid #38d9ff;
+    background: transparent;
+    border: none;
+    border-left: 2px solid #38d9ff;
     border-radius: 0px;
 }
-QFrame#AssistantBubble[error="true"] { border-left: 3px solid #ff5563; border-color: rgba(255, 85, 99, 0.45); }
-QFrame#AssistantBubble[streaming="true"] { border-left: 3px solid #c4f4ff; }
+QFrame#AssistantBubble[error="true"] { border-left: 2px solid #ff5563; background: rgba(255, 85, 99, 0.06); }
+QFrame#AssistantBubble[streaming="true"] { border-left: 2px solid #c4f4ff; }
 QLabel#Avatar {
     background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(56, 217, 255, 0.32), stop:1 rgba(0, 70, 130, 0.26));
     border: 1px solid rgba(120, 232, 255, 0.7);

@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton,
                                QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
-from ..widgets import AudioVisualizer, HudFrame, ReactorView, render_markdown
+from ..widgets import AudioVisualizer, HudFrame, ReactorStage, render_markdown
 
 STATE_COLORS = {
     "idle": "#6d8ba1", "listening": "#38d9ff", "thinking": "#9feaff", "speaking": "#38d9ff",
@@ -43,13 +43,13 @@ class CommandView(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
 
-        # --- reactor stage ---
-        stage = HudFrame()
-        stage.setObjectName("Panel")
-        stage.setMinimumHeight(300)
+        # --- reactor stage (floats on the HUD background, no box) ---
+        stage = HudFrame(bracket_size=18)
+        stage.setObjectName("OpenPanel")
+        stage.setMinimumHeight(330)
         stage_layout = QVBoxLayout(stage)
-        stage_layout.setContentsMargins(16, 12, 16, 10)
-        stage_layout.setSpacing(6)
+        stage_layout.setContentsMargins(16, 10, 16, 8)
+        stage_layout.setSpacing(4)
 
         top_row = QHBoxLayout()
         top_row.setSpacing(8)
@@ -62,8 +62,8 @@ class CommandView(QWidget):
         top_row.addWidget(self.model_label)
         stage_layout.addLayout(top_row)
 
-        self.reactor = ReactorView(min_size=(240, 240))
-        self.reactor.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
+        self.reactor = ReactorStage()
+        self.reactor.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         stage_layout.addWidget(self.reactor, 1)
 
         bottom_row = QHBoxLayout()
@@ -82,14 +82,14 @@ class CommandView(QWidget):
         self.viz.setFixedWidth(220)
         bottom_row.addWidget(self.viz, 0, Qt.AlignmentFlag.AlignBottom)
         stage_layout.addLayout(bottom_row)
-        layout.addWidget(stage, 5)
+        layout.addWidget(stage, 6)
 
-        # --- conversation ---
-        convo = HudFrame()
-        convo.setObjectName("Panel")
-        convo.setMinimumHeight(240)
+        # --- conversation (open HUD list, no box) ---
+        convo = HudFrame(bracket_size=18)
+        convo.setObjectName("OpenPanel")
+        convo.setMinimumHeight(220)
         convo_layout = QVBoxLayout(convo)
-        convo_layout.setContentsMargins(14, 12, 10, 8)
+        convo_layout.setContentsMargins(14, 10, 10, 6)
         convo_layout.setSpacing(8)
         bar = QHBoxLayout()
         bar.setSpacing(6)

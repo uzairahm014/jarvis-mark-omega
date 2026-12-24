@@ -4,11 +4,46 @@ from __future__ import annotations
 import threading
 
 from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QColor, QPainter, QPen, QRadialGradient
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
                                QListWidget, QPushButton, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 
 from ...core.permissions import ALL_PERMISSIONS
 from ...voice.audio_engine import list_input_devices, list_output_devices
+from ..widgets import apply_dark_titlebar, draw_hud_brackets
+
+
+class _StepRail(QWidget):
+    """Six-segment HUD progress rail for the setup wizard."""
+
+    def __init__(self, steps: int = 6, parent=None):
+        super().__init__(parent)
+        self.steps = max(1, steps)
+        self.current = 0
+        self.setFixedHeight(14)
+        self.setMinimumWidth(180)
+
+    def set_step(self, index: int) -> None:
+        self.current = max(0, min(self.steps - 1, index))
+        self.update()
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        w, h = self.width(), self.height()
+        gap = 5
+        seg = (w - gap * (self.steps - 1)) / self.steps
+        y = (h - 4) // 2
+        for i in range(self.steps):
+            x0 = int(i * (seg + gap))
+            x1 = int(x0 + seg)
+            if i < self.current:
+                painter.fillRect(x0, y, x1 - x0, 4, QColor(56, 217, 255, 150))
+            elif i == self.current:
+                painter.fillRect(x0, y, x1 - x0, 4, QColor("#38d9ff"))
+                painter.fillRect(x0, y - 2, 3, 8, QColor("#eafcff"))
+            else:
+                painter.fillRect(x0, y, x1 - x0, 4, QColor(56, 217, 255, 42))
+        painter.end()
 
 
 class SetupWizard(QDialog):
@@ -17,40 +52,57 @@ class SetupWizard(QDialog):
         self.ctx = ctx
         self.settings = ctx.settings
         self.setWindowTitle("J.A.R.V.I.S. MARK OMEGA — Setup")
-        self.setMinimumSize(760, 560)
-        self.resize(820, 600)
+        self.setMinimumSize(820, 600)
+        self.resize(900, 660)
         self._results: list = []
         self.page_index = 0
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(28, 22, 28, 20)
+        root.setContentsMargins(32, 22, 32, 20)
         root.setSpacing(14)
 
         header = QHBoxLayout()
+        header.setSpacing(14)
         logo = QLabel("Ω")
-        logo.setStyleSheet("font-size: 30px; color: #00d4ff; font-weight: 700;")
+        logo.setObjectName("LogoChip")
+        logo.setFixedSize(48, 48)
+        logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        header.addWidget(logo)
         title_box = QVBoxLayout()
-        title = QLabel("J.A.R.V.I.S. MARK Ω — INITIAL SETUP")
+        title_box.setSpacing(2)
+        title = QLabel("J.A.R.V.I.S.")
         title.setObjectName("Title")
-        title.setStyleSheet("font-size: 16px; letter-spacing: 3px;")
-        subtitle = QLabel("YOUR PERSONAL INTELLIGENCE. YOUR ENTIRE DIGITAL WORLD.")
+        title.setStyleSheet("font-size: 23px; letter-spacing: 6px;")
+        subtitle = QLabel("MARK Ω  //  INITIAL SETUP  //  PERSONAL INTELLIGENCE")
         subtitle.setObjectName("Subtitle")
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
-        header.addWidget(logo)
-        header.addSpacing(10)
         header.addLayout(title_box)
         header.addStretch(1)
-        self.step_label = QLabel("")
-        self.step_label.setObjectName("Dim")
-        header.addWidget(self.step_label)
+        step_box = QVBoxLayout()
+        step_box.setSpacing(6)
+        self.step_label = QLabel("STEP 1 / 6")
+        self.step_label.setObjectName("SectionLabel")
+        self.step_label.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.step_label.setStyleSheet("border-left: none; padding: 2px 0 2px 0;")
+        self.step_rail = _StepRail(6, self)
+        step_box.addWidget(self.step_label, 0, Qt.AlignmentFlag.AlignRight)
+        step_box.addWidget(self.step_rail)
+        header.addLayout(step_box)
         root.addLayout(header)
+        header_rule = QFrame()
+        header_rule.setObjectName("Divider")
+        root.addWidget(header_rule)
 
         self.stack = QStackedWidget()
         self.pages = [self._page_welcome(), self._page_ai(), self._page_voice(), self._page_vision(), self._page_permissions(), self._page_finish()]
         for page in self.pages:
             self.stack.addWidget(page)
         root.addWidget(self.stack, 1)
+
+        nav_rule = QFrame()
+        nav_rule.setObjectName("Divider")
+        root.addWidget(nav_rule)
 
         nav = QHBoxLayout()
         self.skip_btn = QPushButton("SKIP WIZARD")
@@ -74,16 +126,52 @@ class SetupWizard(QDialog):
         self._sync()
 
     # ------------------------------------------------------------------
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if not getattr(self, "_dark_title_done", False):
+            self._dark_title_done = True
+            apply_dark_titlebar(self)
+
+    def paintEvent(self, event) -> None:
+        """HUD backdrop: glow, grid and corner brackets behind the wizard pages."""
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        w, h = self.width(), self.height()
+        glow = QRadialGradient(w * 0.5, -h * 0.15, max(w, h) * 1.05)
+        glow.setColorAt(0.0, QColor(14, 76, 112, 150))
+        glow.setColorAt(0.4, QColor(6, 28, 46, 90))
+        glow.setColorAt(1.0, QColor(2, 6, 12, 0))
+        painter.fillRect(self.rect(), glow)
+        painter.setPen(QPen(QColor(90, 180, 230, 13), 1))
+        for x in range(0, w, 56):
+            painter.drawLine(x, 0, x, h)
+        for y in range(0, h, 56):
+            painter.drawLine(0, y, w, y)
+        painter.setPen(QPen(QColor(56, 217, 255, 70), 1))
+        for x in range(28, w, 112):
+            painter.drawLine(x, 0, x, 7)
+            painter.drawLine(x, h - 1, x, h - 8)
+        draw_hud_brackets(painter, self.rect(), QColor(56, 217, 255, 130), 24, 2, inset=8)
+        painter.end()
+
+    def _field_label(self, text: str) -> QLabel:
+        label = QLabel(text)
+        label.setObjectName("FieldLabel")
+        return label
+
+    # ------------------------------------------------------------------
     def _page(self, title: str, body: str) -> tuple[QWidget, QVBoxLayout]:
         page = QWidget()
         layout = QVBoxLayout(page)
+        layout.setContentsMargins(2, 6, 2, 2)
         layout.setSpacing(10)
-        heading = QLabel(title)
-        heading.setStyleSheet("font-size: 18px; font-weight: 600; color: #eaf8ff;")
+        heading = QLabel(title.upper())
+        heading.setObjectName("PageHeading")
         layout.addWidget(heading)
         text = QLabel(body)
+        text.setObjectName("WizardText")
         text.setWordWrap(True)
-        text.setStyleSheet("color: #9fc0d6; font-size: 13px; line-height: 1.5;")
         layout.addWidget(text)
         return page, layout
 
@@ -105,7 +193,7 @@ class SetupWizard(QDialog):
         ):
             lbl = QLabel(line)
             lbl.setWordWrap(True)
-            lbl.setStyleSheet("color: #bfeaff; font-size: 12px;")
+            lbl.setStyleSheet("color: #bfeaff; font-size: 12px; font-family: 'Cascadia Mono', 'Consolas', monospace;")
             il.addWidget(lbl)
         layout.addWidget(info)
         layout.addStretch(1)
@@ -123,14 +211,14 @@ class SetupWizard(QDialog):
         for name, cfg in (self.settings.get("ai.providers", {}) or {}).items():
             self.ai_provider.addItem(f"{cfg.get('label', name)}{'' if cfg.get('needs_key', True) else '  (local, no key)'}", name)
         self.ai_provider.currentIndexChanged.connect(self._ai_provider_changed)
-        form.addWidget(QLabel("Provider"))
+        form.addWidget(self._field_label("PROVIDER"))
         form.addWidget(self.ai_provider)
-        form.addWidget(QLabel("API key (not needed for local providers)"))
+        form.addWidget(self._field_label("API KEY (NOT NEEDED FOR LOCAL PROVIDERS)"))
         self.ai_key = QLineEdit()
         self.ai_key.setEchoMode(QLineEdit.EchoMode.Password)
         self.ai_key.setPlaceholderText("Paste your API key here")
         form.addWidget(self.ai_key)
-        form.addWidget(QLabel("Model"))
+        form.addWidget(self._field_label("MODEL"))
         self.ai_model = QLineEdit()
         self.ai_model.setPlaceholderText("e.g. gpt-4o-mini, llama-3.3-70b-versatile, llama3.2")
         form.addWidget(self.ai_model)
@@ -193,13 +281,13 @@ class SetupWizard(QDialog):
         self.wake_check = QCheckBox("Wake word mode — say “Hey JARVIS” to start (otherwise hold the push-to-talk button or click the mic)")
         self.wake_check.setChecked(True)
         form.addWidget(self.wake_check)
-        form.addWidget(QLabel("Microphone"))
+        form.addWidget(self._field_label("MICROPHONE"))
         self.mic_combo = QComboBox()
         self.mic_combo.addItem("System default", "")
         for description in list_input_devices():
             self.mic_combo.addItem(description, description)
         form.addWidget(self.mic_combo)
-        form.addWidget(QLabel("Speakers"))
+        form.addWidget(self._field_label("SPEAKERS"))
         self.spk_combo = QComboBox()
         self.spk_combo.addItem("System default", "")
         for description in list_output_devices():
@@ -224,7 +312,7 @@ class SetupWizard(QDialog):
         box.setObjectName("PanelPlain")
         form = QVBoxLayout(box)
         row = QHBoxLayout()
-        row.addWidget(QLabel("Camera index"))
+        row.addWidget(self._field_label("CAMERA INDEX"))
         self.cam_spin = QSpinBox()
         self.cam_spin.setRange(0, 9)
         row.addWidget(self.cam_spin)
@@ -261,7 +349,7 @@ class SetupWizard(QDialog):
                            "browser.open", "screen.capture", "webcam", "system.volume", "plugin.install", "remote.files"):
             rule = self.ctx.permissions.rule(permission)
             lbl = QLabel(f"• {ALL_PERMISSIONS.get(permission, permission)}: {rule.upper()}")
-            lbl.setStyleSheet("color:#bfeaff; font-size: 12px;")
+            lbl.setStyleSheet("color:#bfeaff; font-size: 11.5px; font-family: 'Cascadia Mono', 'Consolas', monospace;")
             bl.addWidget(lbl)
         self.consent = QCheckBox("I understand that JARVIS acts on my computer and that I can review every action in the audit log.")
         self.consent.setChecked(True)
@@ -362,6 +450,7 @@ class SetupWizard(QDialog):
     def _sync(self) -> None:
         self.stack.setCurrentIndex(self.page_index)
         self.step_label.setText(f"STEP {self.page_index + 1} / {len(self.pages)}")
+        self.step_rail.set_step(self.page_index)
         self.back_btn.setEnabled(self.page_index > 0)
         self.next_btn.setText("FINISH" if self.page_index == len(self.pages) - 1 else "NEXT")
 
