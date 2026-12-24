@@ -4,6 +4,12 @@ All notable changes to J.A.R.V.I.S. MARK OMEGA.
 
 ## 1.0.1 — 2026-12-23
 
+### Website
+- Landing page rebuilt as a JARVIS HUD: live WebGL arc reactor (same shader as the app), boot
+  sequence, typed greeting, spec strip, capability ticker, HUD-framed real screenshots, systems
+  table, terminal install, phone steps and query list. No card grid. Fresh 1.0.1 screenshots and
+  version 1.0.1.
+
 ### Visual system
 - App-wide redesign: glass panels, gradient buttons, chat bubbles, reactor stage, metric cards
   and a new design palette.
