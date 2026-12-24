@@ -353,6 +353,11 @@ class MainWindow(QMainWindow):
             label.setStyleSheet("color: #6f8da3;")
             status_row.addWidget(label)
         status_row.addStretch(1)
+        self.version_status = QLabel(f"BUILD {__version__}")
+        self.version_status.setObjectName("StatusChip")
+        self.version_status.setStyleSheet("color: #4f7388;")
+        self.version_status.setToolTip("Installed JARVIS build. Updates replace these files in place.")
+        status_row.addWidget(self.version_status)
         dock_layout.addLayout(status_row)
         main.addWidget(bottom)
         self.bottom_bar = bottom
@@ -910,12 +915,20 @@ class MainWindow(QMainWindow):
 
     def _spawn_update_check(self, manual: bool) -> None:
         def work() -> None:
-            try:
-                info = check_for_update(__version__)
-            except Exception as exc:
-                log.info("Update check failed: %s", exc)
+            info = None
+            error = None
+            for attempt in range(2):
+                try:
+                    info = check_for_update(__version__)
+                    error = None
+                    break
+                except Exception as exc:
+                    error = exc
+                    log.info("Update check attempt %s failed: %s", attempt + 1, exc)
+                    time.sleep(2)
+            if error is not None:
                 if manual:
-                    self.update_failed.emit(f"Could not check for updates: {exc}")
+                    self.update_failed.emit(f"Could not check for updates: {error}")
                 return
             if info:
                 self.update_available.emit(info)
@@ -936,6 +949,9 @@ class MainWindow(QMainWindow):
         self.settings_view.set_update_status(
             f"Version {version} is available. Installed version: {__version__}. Press INSTALL UPDATE NOW to download it and restart JARVIS.")
         self.settings_view.set_update_ready(True)
+        if self.tray and not self.isVisible():
+            self.tray.showMessage("JARVIS update ready", f"Version {version} is available. Open JARVIS and press UPDATE.",
+                                  QSystemTrayIcon.MessageIcon.Information, 6000)
 
     def _start_install(self) -> None:
         if self._update_busy:

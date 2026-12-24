@@ -1,7 +1,7 @@
 # J.A.R.V.I.S. MARK OMEGA — Development Status
 
 Last updated: 2026-12-24
-Version: 1.0.4
+Version: 1.0.5
 Platform: Windows 11 (developed and verified on the target PC: Ryzen 9 9950X3D, RTX 5070 Ti, 32 GB RAM)
 
 ## 1. Current project state

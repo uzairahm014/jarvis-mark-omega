@@ -2,6 +2,14 @@
 
 All notable changes to J.A.R.V.I.S. MARK OMEGA.
 
+## 1.0.5 — 2026-12-24
+
+### Update polish
+- The bottom status strip now shows the installed build (`BUILD 1.0.5`), so an update is visible
+  right after the restart.
+- The startup update check retries once before it gives up, and a tray message appears when an
+  update is found while the main window is hidden.
+
 ## 1.0.4 — 2026-12-24
 
 ### Windows installer and self-update
