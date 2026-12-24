@@ -117,8 +117,9 @@ def download_update(release: dict, progress=None) -> Path:
     return download_zip(url, folder, progress)
 
 
-def _write_script(source: Path, app_dir: Path, exe_path: Path) -> Path:
-    script = Path(tempfile.gettempdir()) / f"jarvis_update_{os.getpid()}.cmd"
+def build_update_script(source: Path, app_dir: Path, exe_path: Path) -> str:
+    """Return the text of the batch file that swaps in the update after JARVIS exits."""
+    sys_dir = r"%SystemRoot%\System32"
     lines = [
         "@echo off",
         "setlocal",
@@ -127,18 +128,26 @@ def _write_script(source: Path, app_dir: Path, exe_path: Path) -> Path:
         f'set "EXE={exe_path}"',
         "rem Wait for the running JARVIS copy to exit before replacing its files.",
         ":wait",
-        f'tasklist /FI "IMAGENAME eq {EXE_NAME}" 2>nul | find /I "{EXE_NAME}" >nul',
+        f'"{sys_dir}\\tasklist.exe" /FI "IMAGENAME eq {EXE_NAME}" 2>nul | "{sys_dir}\\find.exe" /I "{EXE_NAME}" >nul',
         "if not errorlevel 1 (",
-        "  ping -n 2 127.0.0.1 >nul",
+        f'  "{sys_dir}\\ping.exe" -n 2 127.0.0.1 >nul',
         "  goto wait",
         ")",
-        'robocopy "%SRC%" "%DST%" /E /IS /IT /R:10 /W:1 /NFL /NDL /NJH /NJS /NP >nul',
+        f'"{sys_dir}\\robocopy.exe" "%SRC%" "%DST%" /E /IS /IT /R:20 /W:1 /NFL /NDL /NJH /NJS /NP >nul',
         'start "" "%EXE%"',
-        'rmdir /S /Q "%SRC%" >nul 2>nul',
+        f'"{sys_dir}\\rmdir.exe" /S /Q "%SRC%" >nul 2>nul',
         'del "%~f0" >nul 2>nul',
         "",
     ]
-    script.write_text("\r\n".join(lines), encoding="utf-8")
+    return "\r\n".join(lines)
+
+
+def _write_script(source: Path, app_dir: Path, exe_path: Path) -> Path:
+    script = Path(tempfile.gettempdir()) / f"jarvis_update_{os.getpid()}.cmd"
+    # newline="" keeps the \r\n above as single line breaks; text mode would write \r\r\n,
+    # which makes cmd.exe misread the labels and the blocks in this file.
+    with open(script, "w", encoding="utf-8", newline="") as handle:
+        handle.write(build_update_script(source, app_dir, exe_path))
     return script
 
 

@@ -2,6 +2,18 @@
 
 All notable changes to J.A.R.V.I.S. MARK OMEGA.
 
+## 1.0.6 — 2026-12-24
+
+### Update script fix (found by a real installed-update test)
+- The batch file that replaces the app files after exit was written with doubled carriage
+  returns, so Windows `cmd` could not run it: the app closed and did not restart. The file is
+  now written with single Windows line breaks, and the script calls `tasklist`, `find`, `ping`,
+  `robocopy` and `rmdir` by full system path so a modified PATH cannot break it.
+- The installer closes a running JARVIS copy before replacing files (window close first, then
+  the process tree if needed).
+- Added `tests/test_updater.py` (version compare, release parsing, update script line endings,
+  bad update rejection).
+
 ## 1.0.5 — 2026-12-24
 
 ### Update polish
