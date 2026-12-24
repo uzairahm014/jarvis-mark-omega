@@ -2,6 +2,12 @@
 
 All notable changes to J.A.R.V.I.S. MARK OMEGA.
 
+## 1.0.7 — 2026-12-24
+
+### Verified installed build
+- Release used for the end-to-end installed-update check: an installed 1.0.6 updates itself in
+  place to 1.0.7, restarts and keeps its settings and data folder.
+
 ## 1.0.6 — 2026-12-24
 
 ### Update script fix (found by a real installed-update test)
