@@ -8,9 +8,10 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from ..ai.providers import ChatMessage, ToolCall
-from ..computer import applications, browser, files, keyboard, mouse, system, terminal
+from ..computer import applications, browser, files, gestures, keyboard, mouse, system, terminal, trading
 from ..core.events import ACTIVITY, bus
 from ..core.permissions import PermissionDenied
+from . import phone_call
 
 
 @dataclass
@@ -212,6 +213,30 @@ class ToolRegistry:
                  _obj({"symbol": {"type": "string", "description": "Ticker symbol, for example AAPL"}}, ["symbol"]),
                  lambda symbol: self._stock_price(symbol), "research")
 
+        # ---------- trading (MetaTrader 5) ----------
+        self.add("mt5_status", "Check the MetaTrader 5 terminal: connection, account, demo or live mode, balance, and the algorithmic trading switch.",
+                 _obj({}), lambda: trading.status(settings), "trading")
+        self.add("mt5_quote", "Read the live bid and ask price and the spread of a symbol in MetaTrader 5 (for example XAUUSD for gold).",
+                 _obj({"symbol": {"type": "string"}}), lambda symbol="": trading.quote(settings, symbol), "trading")
+        self.add("mt5_positions", "List open MetaTrader 5 positions with profit, stop loss and take profit.",
+                 _obj({"symbol": {"type": "string"}}), lambda symbol="": trading.positions(settings, symbol), "trading")
+        self.add("mt5_order", "Place a market order in MetaTrader 5 with a mandatory stop loss and take profit. side: buy|sell. sl_usd and tp_usd are price distances in USD (gold: 1.00 = 1 USD per ounce). Needs trading turned on in Settings -> Trading.",
+                 _obj({"side": {"type": "string"}, "symbol": {"type": "string"}, "volume": {"type": "number"},
+                       "sl_usd": {"type": "number"}, "tp_usd": {"type": "number"}}, ["side"]),
+                 lambda side, symbol="", volume=0.0, sl_usd=0.0, tp_usd=0.0: trading.order(settings, perms, side, symbol, volume, sl_usd, tp_usd), "trading")
+        self.add("mt5_close_all", "Close every open MetaTrader 5 position (for one symbol, or all symbols).",
+                 _obj({"symbol": {"type": "string"}}), lambda symbol="": trading.close_all(settings, perms, symbol), "trading")
+        self.add("mt5_autotrade", "Start, stop or check the autonomous MetaTrader 5 trader: EMA fast/slow cross on closed bars (default XAUUSD M5), one position at a time, mandatory stop loss and take profit. action: start|stop|status.",
+                 _obj({"action": {"type": "string"}, "symbol": {"type": "string"}}, ["action"]),
+                 lambda action, symbol="": self._autotrade(action, symbol), "trading")
+
+        # ---------- hand gestures + phone call ----------
+        self.add("hand_gestures", "Webcam hand gesture link: point with one finger to move the mouse cursor, close the hand to click. action: start|stop|status|scan (scan only reads one picture and reports the hand).",
+                 _obj({"action": {"type": "string"}}, ["action"]), lambda action: self._hand_gestures(action), "system")
+        self.add("call_me", "Call your phone and speak a message (needs Twilio call alerts set up in config.json and secrets.json).",
+                 _obj({"message": {"type": "string"}}, ["message"]),
+                 lambda message: phone_call.place_call(settings, message, perms), "system")
+
         # ---------- memory ----------
         self.add("memory_save", "Save a durable fact, preference, project detail or instruction about the user.",
                  _obj({"content": {"type": "string"}, "category": {"type": "string"}, "importance": {"type": "integer"}}, ["content"]),
@@ -323,6 +348,32 @@ class ToolRegistry:
                     "change": change, "change_percent": pct}
         except Exception as exc:
             return {"ok": False, "message": f"Could not read the price for {sym}: {exc}"}
+
+    def _autotrade(self, action: str, symbol: str = "") -> dict[str, Any]:
+        trader = trading.get_autotrader(self.services["settings"], self.perms)
+        action = str(action).strip().lower()
+        if action == "start":
+            return trader.start(symbol)
+        if action == "stop":
+            return trader.stop()
+        if action == "status":
+            return trader.status()
+        return {"ok": False, "message": "action must be start, stop or status."}
+
+    def _hand_gestures(self, action: str) -> dict[str, Any]:
+        ctl = gestures.get_controller(self.services["settings"])
+        action = str(action).strip().lower()
+        if action == "start":
+            self.perms.check("gestures.control", "Start hand gesture mouse control", "webcam")
+            return ctl.start()
+        if action == "stop":
+            return ctl.stop()
+        if action == "status":
+            return ctl.status()
+        if action == "scan":
+            self.perms.check("webcam", "Read a hand gesture from the webcam", "")
+            return ctl.scan()
+        return {"ok": False, "message": "action must be start, stop, status or scan."}
 
     def _memory_save(self, content: str, category: str = "general", importance: int = 3) -> dict[str, Any]:
         memory = self.services["memory"]

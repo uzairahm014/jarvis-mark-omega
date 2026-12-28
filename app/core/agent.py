@@ -68,6 +68,12 @@ class AgentEngine:
         task = self.get_task(task_id)
         if task:
             bus.emit(TASK_UPDATED, task)
+            if fields.get("status") in ("completed", "failed", "cancelled"):
+                try:  # optional phone call when call alerts are set up
+                    from .phone_call import task_done_call
+                    task_done_call(self.settings, task.get("title", ""), fields["status"])
+                except Exception:
+                    pass
         return task
 
     def _log(self, task_id: str, message: str) -> None:

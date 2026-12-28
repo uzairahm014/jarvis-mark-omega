@@ -43,6 +43,7 @@ $argsList = @(
     "--add-data", "$examples;plugins_examples",
     "--collect-all", "uvicorn",
     "--collect-all", "qrcode",
+    "--collect-all", "MetaTrader5",
     "run_jarvis.pyw"
 )
 

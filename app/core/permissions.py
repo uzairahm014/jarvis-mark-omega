@@ -35,12 +35,18 @@ ALL_PERMISSIONS: dict[str, str] = {
     "security.change": "Change security settings",
     "remote.files": "Remote file access",
     "plugin.install": "Install plugins",
+    "trading.read": "Read MetaTrader 5 account, prices and positions",
+    "trading.trade": "Place and close MetaTrader 5 orders",
+    "trading.auto": "Run the autonomous MetaTrader 5 trader",
+    "gestures.control": "Control the mouse with hand gestures",
+    "alerts.call": "Call your phone",
 }
 
 # Deny-list: never allowed to be auto-approved by the assistant loop.
 ALWAYS_ASK = {"files.delete", "terminal.execute", "terminal.admin", "process.kill",
               "install.software", "message.send", "purchase", "security.change",
-              "browser.download", "system.startup", "remote.files", "plugin.install"}
+              "browser.download", "system.startup", "remote.files", "plugin.install",
+              "trading.trade", "trading.auto", "gestures.control", "alerts.call"}
 
 
 class PermissionDenied(Exception):

@@ -79,10 +79,14 @@ main{position:relative;z-index:1;padding:12px 12px 186px;max-width:720px;margin:
 .hero{position:relative;height:308px;border-radius:18px;overflow:hidden;margin-bottom:12px;border:1px solid var(--line);
   background:radial-gradient(360px 220px at 50% 46%,rgba(0,110,160,.35),rgba(3,10,18,.85) 70%),#030a12;
   box-shadow:0 24px 60px -30px rgba(0,212,255,.55),inset 0 0 60px rgba(0,80,120,.25)}
-.hero canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.hero::before,.hero::after{content:"";position:absolute;width:20px;height:20px;border:2px solid rgba(0,212,255,.7);z-index:2;pointer-events:none}
+.hero::before{left:8px;top:8px;border-right:0;border-bottom:0;border-radius:5px 0 0 0}
+.hero::after{right:8px;bottom:8px;border-left:0;border-top:0;border-radius:0 0 5px 0}
+.hero .hint{position:absolute;left:26px;right:26px;bottom:9px;text-align:center;font-family:var(--mono);font-size:7.5px;letter-spacing:1.1px;color:rgba(111,141,163,.9);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .hero .tag{position:absolute;left:14px;top:12px;font-family:var(--mono);font-size:9px;letter-spacing:1.8px;color:var(--dim)}
 .hero .tag b{color:var(--cyan);font-weight:600}
-.hero .meta{position:absolute;left:14px;right:14px;bottom:12px;display:flex;justify-content:space-between;gap:10px;font-family:var(--mono);font-size:9px;letter-spacing:1px;color:var(--dim)}
+.hero .meta{position:absolute;left:14px;right:14px;bottom:24px;display:flex;justify-content:space-between;gap:10px;font-family:var(--mono);font-size:9px;letter-spacing:1px;color:var(--dim)}
 .hero .meta span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .metric{padding:10px 10px 9px;border:1px solid var(--line2);border-radius:12px;background:linear-gradient(180deg,rgba(0,34,52,.45),rgba(3,14,24,.4))}
@@ -170,6 +174,7 @@ button.primary:active{background:rgba(0,212,255,.4)}
         <canvas id="holo"></canvas>
         <span class="tag">HOLOGRAPHIC LINK · <b id="heroState">STANDBY</b></span>
         <div class="meta"><span id="heroModel">—</span><span id="heroWin"></span></div>
+        <span class="hint">DRAG TO TURN · PINCH TO ZOOM · SWIPE TABS · 2× SCAN</span>
       </div>
       <div class="panel">
         <h2>Computer telemetry</h2>
@@ -315,10 +320,14 @@ function beep(){
   try { if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch (e) {}
 }
 
-// ---------- hologram ----------
+// ---------- hologram (JARVIS-style HUD; drag to rotate, pinch to zoom, swipe to switch, double-tap to scan) ----------
 const holo = $('holo');
 const hctx = holo.getContext('2d');
-let holoDpr = 1, holoT = 0, holoEnergy = 0.22, holoTarget = 0.22;
+let holoDpr = 1, holoT = 0, holoEnergy = 0.2, holoTarget = 0.2;
+let holoYaw = 0.7, holoPitch = 0.0, holoVel = 0.0, holoZoom = 1, holoScan = 0;
+let holoData = { cpu: null, ram: null, gpu: null, disk: null };
+let holoDragging = false, lastTap = 0;
+
 function sizeHolo(){
   const r = holo.getBoundingClientRect();
   if (!r.width || !r.height) return;
@@ -326,53 +335,172 @@ function sizeHolo(){
   holo.width = Math.round(r.width * holoDpr);
   holo.height = Math.round(r.height * holoDpr);
 }
+let holoTick = 0;
 function drawHolo(){
+  if ((holoTick++ % 30) === 0) {   // the hero starts hidden, so follow its real size when it appears
+    const r = holo.getBoundingClientRect();
+    if (r.width && Math.round(r.width * holoDpr) !== holo.width) sizeHolo();
+  }
   holoEnergy += (holoTarget - holoEnergy) * 0.05;
+  if (!holoDragging) { holoYaw += 0.004 + holoVel; holoVel *= 0.94; }
+  if (holoScan > 0) holoScan = Math.max(0, holoScan - 0.016);
   const w = holo.width, h = holo.height;
   if (!w || !h) { requestAnimationFrame(drawHolo); return; }
   hctx.clearRect(0, 0, w, h);
-  const cx = w / 2, cy = h / 2, R = Math.min(w, h) * 0.34, e = holoEnergy;
+  const cx = w / 2, cy = h / 2 + 1 * holoDpr;
+  const hudR = Math.min(w, h) / 2 - 13 * holoDpr;   // outer HUD ring always fits the hero
+  const R = Math.min(hudR * 0.66 * holoZoom, hudR * 0.76), e = holoEnergy;
   const pulse = 0.78 + 0.22 * Math.sin(holoT * 2.1);
-  let g = hctx.createRadialGradient(cx, cy, 0, cx, cy, R * 1.75);
-  g.addColorStop(0, 'rgba(190,246,255,' + (0.85 * e * pulse) + ')');
-  g.addColorStop(0.22, 'rgba(0,200,245,' + (0.42 * e * pulse) + ')');
-  g.addColorStop(1, 'rgba(0,160,220,0)');
-  hctx.fillStyle = g; hctx.beginPath(); hctx.arc(cx, cy, R * 1.75, 0, Math.PI * 2); hctx.fill();
+
+  // outer HUD: tick ring + four gauge arcs (CPU, RAM, GPU, DISK)
+  const gr = hudR;
+  hctx.save(); hctx.translate(cx, cy);
+  hctx.lineWidth = 1 * holoDpr;
+  for (let i = 0; i < 72; i++) {
+    const a = (i / 72) * Math.PI * 2, big = i % 6 === 0;
+    hctx.strokeStyle = 'rgba(0,212,255,' + (big ? 0.7 : 0.3) + ')';
+    hctx.beginPath();
+    hctx.moveTo(Math.cos(a) * gr, Math.sin(a) * gr);
+    hctx.lineTo(Math.cos(a) * (gr + (big ? 7 : 3.5) * holoDpr), Math.sin(a) * (gr + (big ? 7 : 3.5) * holoDpr));
+    hctx.stroke();
+  }
+  const gauges = [
+    { v: holoData.cpu, off: 0, color: '#00d4ff' },
+    { v: holoData.ram, off: Math.PI / 2, color: '#37e6a2' },
+    { v: holoData.gpu, off: Math.PI, color: '#ffb020' },
+    { v: holoData.disk, off: Math.PI * 1.5, color: '#9b8cff' }
+  ];
+  const span = 1.02, rad = gr - 9 * holoDpr;
+  hctx.lineCap = 'round';
+  gauges.forEach(g => {
+    const s0 = -Math.PI / 2 + g.off - span / 2;
+    hctx.lineWidth = 3 * holoDpr;
+    hctx.strokeStyle = 'rgba(0,212,255,.14)';
+    hctx.beginPath(); hctx.arc(0, 0, rad, s0, s0 + span); hctx.stroke();
+    if (typeof g.v === 'number' && isFinite(g.v)) {
+      hctx.strokeStyle = g.color; hctx.shadowColor = g.color; hctx.shadowBlur = 8 * holoDpr;
+      hctx.beginPath(); hctx.arc(0, 0, rad, s0, s0 + span * Math.min(1, Math.max(0.03, g.v / 100))); hctx.stroke();
+      hctx.shadowBlur = 0;
+    }
+  });
+  // radar sweep
+  hctx.rotate((holoT * (holoScan > 0 ? 3.4 : 0.9)) % (Math.PI * 2));
+  for (let k = 0; k < 12; k++) {
+    hctx.strokeStyle = 'rgba(0,212,255,' + (0.16 * (1 - k / 12) * (holoScan > 0 ? 2.2 : 1)) + ')';
+    hctx.lineWidth = 1 * holoDpr;
+    const a = -k * 0.04;
+    hctx.beginPath(); hctx.moveTo(0, 0); hctx.lineTo(Math.cos(a) * gr * 0.93, Math.sin(a) * gr * 0.93); hctx.stroke();
+  }
+  hctx.restore();
+
+  // core glow
+  const glow = hctx.createRadialGradient(cx, cy, 0, cx, cy, R * 1.7);
+  glow.addColorStop(0, 'rgba(190,246,255,' + (0.85 * e * pulse) + ')');
+  glow.addColorStop(0.22, 'rgba(0,200,245,' + (0.42 * e * pulse) + ')');
+  glow.addColorStop(1, 'rgba(0,160,220,0)');
+  hctx.fillStyle = glow; hctx.beginPath(); hctx.arc(cx, cy, R * 1.7, 0, Math.PI * 2); hctx.fill();
+
+  // gyroscope rings (lean with pitch, turn with yaw)
   hctx.lineWidth = 1.3 * holoDpr;
   for (let i = 0; i < 4; i++) {
-    const phase = holoT * (0.45 + i * 0.16) + i * 1.37;
-    const rx = R * (1.28 - i * 0.17), ry = rx * (0.34 + i * 0.1);
-    hctx.save(); hctx.translate(cx, cy); hctx.rotate(phase * (i % 2 ? -1 : 1));
+    const dir = i % 2 ? -1 : 1;
+    const phase = holoT * (0.25 + i * 0.08) + i * 1.37;
+    const rx = R * (1.28 - i * 0.17), ry = rx * (0.3 + i * 0.09 + Math.abs(holoPitch) * 0.2);
+    hctx.save(); hctx.translate(cx, cy); hctx.rotate(holoYaw * 0.3 * dir + phase * 0.35);
     hctx.strokeStyle = 'rgba(0,212,255,' + (0.62 - i * 0.1) + ')';
-    hctx.beginPath(); hctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); hctx.stroke();
-    const a = phase * 2.4;
-    hctx.fillStyle = '#c9f6ff';
-    hctx.shadowColor = '#00d4ff'; hctx.shadowBlur = 10 * holoDpr;
+    hctx.beginPath(); hctx.ellipse(0, 0, rx, Math.max(2 * holoDpr, ry), 0, 0, Math.PI * 2); hctx.stroke();
+    const a = phase * 1.6 + holoYaw * dir;
+    hctx.fillStyle = '#c9f6ff'; hctx.shadowColor = '#00d4ff'; hctx.shadowBlur = 10 * holoDpr;
     hctx.beginPath(); hctx.arc(Math.cos(a) * rx, Math.sin(a) * ry, 2.4 * holoDpr, 0, Math.PI * 2); hctx.fill();
     hctx.restore();
   }
-  const core = R * 0.5;
-  hctx.shadowColor = '#00d4ff'; hctx.shadowBlur = 14 * holoDpr;
-  hctx.strokeStyle = 'rgba(150,238,255,.55)';
-  for (let k = -2; k <= 2; k++) {
-    const lat = k * 0.36, rr = core * Math.cos(lat), yy = core * Math.sin(lat);
-    hctx.beginPath(); hctx.ellipse(cx, cy + yy, rr, rr * 0.26, 0, 0, Math.PI * 2); hctx.stroke();
+  // wire globe: meridians turn with yaw, latitude bands shift with pitch
+  const core = R * 0.52;
+  hctx.shadowColor = '#00d4ff'; hctx.shadowBlur = 12 * holoDpr; hctx.lineWidth = 1.2 * holoDpr;
+  for (let k = 0; k < 8; k++) {
+    const lon = holoYaw + (k / 8) * Math.PI, c = Math.cos(lon);
+    hctx.strokeStyle = 'rgba(150,238,255,' + (c >= 0 ? 0.62 : 0.22) + ')';
+    hctx.beginPath(); hctx.ellipse(cx, cy, Math.max(0.7, Math.abs(c) * core), core, 0, 0, Math.PI * 2); hctx.stroke();
   }
-  for (let k = 0; k < 6; k++) {
-    const lon = (k / 6) * Math.PI + holoT * 0.7;
-    const rx = Math.max(0.6, Math.abs(Math.cos(lon)) * core);
-    hctx.beginPath(); hctx.ellipse(cx, cy, rx, core, 0, 0, Math.PI * 2); hctx.stroke();
+  for (let k = -3; k <= 3; k++) {
+    const lat = (k / 4) * (Math.PI / 2) * 0.92 + holoPitch * 0.55;
+    if (Math.abs(lat) > Math.PI / 2) continue;
+    const rr = core * Math.cos(lat);
+    if (rr < 1.5) continue;
+    hctx.strokeStyle = 'rgba(150,238,255,' + (0.22 + 0.38 * Math.abs(Math.cos(lat))) + ')';
+    hctx.beginPath(); hctx.ellipse(cx, cy + core * Math.sin(lat), rr, Math.max(1.2 * holoDpr, rr * 0.24), 0, 0, Math.PI * 2); hctx.stroke();
   }
   hctx.shadowBlur = 0;
-  const sy = cy - core + ((holoT * 58 * holoDpr) % (core * 2));
+  // scan plane + base emitter
+  const sy = cy - core + ((holoT * (holoScan > 0 ? 280 : 58) * holoDpr) % (core * 2));
   const sg = hctx.createLinearGradient(0, sy, 0, sy + 16 * holoDpr);
-  sg.addColorStop(0, 'rgba(0,212,255,0)'); sg.addColorStop(0.5, 'rgba(140,238,255,' + (0.3 * e) + ')'); sg.addColorStop(1, 'rgba(0,212,255,0)');
-  hctx.fillStyle = sg; hctx.fillRect(cx - R * 1.15, sy, R * 2.3, 16 * holoDpr);
-  hctx.fillStyle = 'rgba(0,212,255,' + (0.5 * e) + ')';
-  hctx.beginPath(); hctx.ellipse(cx, cy + R * 1.28, R * 0.72, R * 0.12, 0, 0, Math.PI * 2); hctx.fill();
+  sg.addColorStop(0, 'rgba(0,212,255,0)'); sg.addColorStop(0.5, 'rgba(140,238,255,' + (0.3 * e + (holoScan > 0 ? 0.22 : 0)) + ')'); sg.addColorStop(1, 'rgba(0,212,255,0)');
+  hctx.fillStyle = sg; hctx.fillRect(cx - core, sy, core * 2, 16 * holoDpr);
+  const bg = hctx.createRadialGradient(cx, cy + R * 1.28, 0, cx, cy + R * 1.28, R * 0.8);
+  bg.addColorStop(0, 'rgba(0,212,255,' + (0.55 * e) + ')'); bg.addColorStop(1, 'rgba(0,212,255,0)');
+  hctx.fillStyle = bg; hctx.beginPath(); hctx.ellipse(cx, cy + R * 1.28, R * 0.8, R * 0.13, 0, 0, Math.PI * 2); hctx.fill();
   holoT += 0.016;
   requestAnimationFrame(drawHolo);
 }
+
+// touch gestures on the hologram
+const pointers = new Map();
+let holoPinch = 0, holoDown = null;
+function pinchDist(){
+  const pts = [...pointers.values()];
+  return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+}
+holo.addEventListener('pointerdown', ev => {
+  try { holo.setPointerCapture(ev.pointerId); } catch (e) {}
+  pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+  if (pointers.size === 1) {
+    holoDragging = true; holoVel = 0;
+    holoDown = { x: ev.clientX, y: ev.clientY, t: performance.now() };
+  } else if (pointers.size === 2) {
+    holoPinch = pinchDist(); holoDown = null;
+  }
+});
+holo.addEventListener('pointermove', ev => {
+  if (!pointers.has(ev.pointerId)) return;
+  const prev = pointers.get(ev.pointerId);
+  const dx = ev.clientX - prev.x, dy = ev.clientY - prev.y;
+  pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+  if (pointers.size === 2) {
+    const d = pinchDist();
+    if (holoPinch > 0 && d > 0) holoZoom = Math.min(1.45, Math.max(0.75, holoZoom * (d / holoPinch)));
+    holoPinch = d;
+  } else if (pointers.size === 1 && holoDragging) {
+    const k = 1 / Math.max(180, holo.clientWidth);
+    holoVel = dx * 4.2 * k;
+    holoYaw += dx * 5.2 * k;
+    holoPitch = Math.max(-0.55, Math.min(0.55, holoPitch + dy * 2.4 * k));
+  }
+});
+function holoUp(ev){
+  if (!pointers.has(ev.pointerId)) return;
+  pointers.delete(ev.pointerId);
+  if (pointers.size === 0) holoDragging = false;
+  if (pointers.size < 2) holoPinch = 0;
+  if (holoDown && ev.type === 'pointerup') {
+    const dt = performance.now() - holoDown.t;
+    const dx = ev.clientX - holoDown.x, dy = ev.clientY - holoDown.y;
+    if (dt < 420 && Math.hypot(dx, dy) < 14) {
+      const now = performance.now();
+      if (now - lastTap < 340) {
+        holoScan = 1.7; lastTap = 0;
+        toast('HOLOGRAM', 'Scan sweep: reading PC telemetry.');
+        refreshStatus();
+      } else { lastTap = now; }
+    } else if (dt < 380 && Math.abs(dx) > 95 && Math.abs(dy) < Math.abs(dx) * 0.32) {
+      const order = ['home', 'chat', 'tasks'];
+      const i = order.indexOf(activeTab);
+      showTab(order[(i + (dx < 0 ? 1 : order.length - 1)) % order.length]);
+    }
+  }
+  holoDown = null;
+}
+holo.addEventListener('pointerup', holoUp);
+holo.addEventListener('pointercancel', holoUp);
 window.addEventListener('resize', sizeHolo);
 sizeHolo();
 requestAnimationFrame(drawHolo);
@@ -384,6 +512,7 @@ function showTab(name){
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   const paired = !$('app').classList.contains('hidden');
   $('composer').classList.toggle('hidden', !(paired && name === 'chat'));
+  if (name === 'home') sizeHolo();
   window.scrollTo({ top: 0 });
 }
 document.querySelectorAll('.tab').forEach(b => { b.onclick = () => showTab(b.dataset.tab); });
@@ -411,6 +540,8 @@ function showPair(){
 function showApp(){
   $('pairCard').classList.add('hidden'); $('app').classList.remove('hidden'); $('tabbar').classList.remove('hidden');
   showTab(activeTab || 'home');
+  sizeHolo();
+  requestAnimationFrame(sizeHolo);
 }
 
 $('pairBtn').onclick = async () => {
@@ -476,6 +607,10 @@ function applyStatus(s, tasks){
   $('heroWin').textContent = w.title ? (w.process ? w.process + ' · ' : '') + w.title : '';
   $('heroModel').textContent = s.ai && s.ai.model ? 'AI · ' + s.ai.model : 'AI · —';
   $('heroState').textContent = s.gaming_mode ? 'GAMING MODE' : 'ONLINE';
+  holoData.cpu = (typeof s.cpu === 'number') ? s.cpu : null;
+  holoData.ram = (typeof s.ram === 'number') ? s.ram : null;
+  holoData.gpu = (s.gpu && typeof s.gpu.util === 'number') ? s.gpu.util : null;
+  holoData.disk = (s.disk && typeof s.disk.percent === 'number') ? s.disk.percent : null;
   holoTarget = s.gaming_mode ? 1.0 : 0.8;
   renderTasks(tasks);
   checkFinished(tasks);

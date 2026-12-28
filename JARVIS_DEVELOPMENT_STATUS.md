@@ -1,7 +1,7 @@
 # J.A.R.V.I.S. MARK OMEGA — Development Status
 
 Last updated: 2026-12-28
-Version: 1.0.13
+Version: 1.0.14
 Platform: Windows 11 (developed and verified on the target PC: Ryzen 9 9950X3D, RTX 5070 Ti, 32 GB RAM)
 
 ## 1. Current project state
@@ -22,7 +22,7 @@ say so in the UI and in logs.
   the mini overlay, the compact window and the boot sequence were captured and reviewed. The setup
   wizard was rendered page by page (widget grab) and reviewed after the HUD restyle.
 - Setup wizard verified headlessly through all six pages to FINISH.
-- Automated test suite: **74 tests, all passing** (see section 5).
+- Automated test suite: **90 tests, all passing** (see section 5).
 
 Data folder: `%USERPROFILE%\.jarvis_mark_omega` (config.json, secrets.json, jarvis.db, screenshots,
 tts cache, faces, models, tasks, reports).
@@ -156,7 +156,10 @@ plugins: plugin_list, plugin_run
 | Face activation rules | Partial | Known faces raise a recognition event and activity note; there is no rule editor for per-person activation actions. |
 | Cloud speech: other STT vendors | Not implemented | Groq and OpenAI Whisper only (OpenAI-compatible). |
 | Remote: TLS | Not built in | Use Tailscale Serve or a private tailnet. |
-| Remote: phone app | Working | Installable web app (PWA) for iPhone, iPad and Android served by the PC: live hologram canvas, telemetry, PC control pad (lock, volume, media, open app), chat, tasks, task-done alert with tone. Install button + Add to Home Screen help. No native .ipa/.apk. |
+| Remote: phone app | Working | Installable web app (PWA) for iPhone, iPad and Android served by the PC: hologram HUD v3 (gauge ring, radar sweep, wire globe) with touch gestures (drag to turn, pinch to zoom, swipe tabs, double-tap scan), telemetry, PC control pad (lock, volume, media, open app), chat, tasks, task-done alert with tone. Install button + Add to Home Screen help. No native .ipa/.apk. |
+| Trading (MetaTrader 5) | Working (needs MT5 terminal) | `mt5_status` / `mt5_quote` / `mt5_positions` / `mt5_order` / `mt5_close_all` / `mt5_autotrade`. Off by default (`trading.enabled`), live accounts need `trading.allow_live`, terminal algo switch must be on, SL + TP required, volume capped, permissions ask first. Auto-trader: EMA 9/21 cross on closed M5 bars, one position at a time, spread filter. Logic tested with a fake MT5 module; the real MetaTrader5 package is bundled and reports a clear error when no terminal is running. Not tested against a live/demo terminal. |
+| Hand gesture mouse (webcam) | Working (OpenCV) | `hand_gestures` start/stop/status/scan: point to move the cursor, close the hand to click. Detection tested on synthetic hand frames; not tested with a physical hand in front of a camera. |
+| Phone call on task done | Optional (Twilio) | Off until Twilio Account SID, Auth Token, From and To are set. Call request, TwiML text, permission and the task-finished hook are tested with a mocked HTTP reply; no real call was placed. |
 | Remote: notifications list/files push | Partial | Phone can send notifications to PC; PC tasks/status polled every 3 s; task-done alert shows while the page is open (no background push service; LAN HTTP has no Web Push). |
 | Plugin marketplace listing | Local only | Install from local folder; no remote marketplace catalogue. |
 | Media "playback position" | Not implemented | Play/pause/next/previous/stop via media keys; no position tracking. |
@@ -177,8 +180,8 @@ Command: `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider` (with `JARV
 | Providers, router fallback, OpenAI-compatible parsing, health | 8 | pass |
 | Assistant tool loop, streaming, regenerate, agent plan/pause/resume/cancel | 11 | pass |
 | Research, verification, routines, reminders, plugins | 15 | pass |
-| Wake word, speech helpers, TTS, remote auth/endpoints/PWA/control, stock tool, UI imports/assets, wizard, tool inventory | 23 | pass |
-| **Total** | **74** | **all pass** |
+| Wake word, speech helpers, TTS, remote auth/endpoints/PWA/control, stock tool, MT5 trading, gestures, call alerts, UI imports/assets, wizard, tool inventory | 39 | pass |
+| **Total** | **90** | **all pass** |
 
 Manual/automated runtime checks executed:
 - `scripts/ui_smoke.py` (off-screen): 8 page screenshots saved, no exceptions.

@@ -229,7 +229,8 @@ def test_all_tools_registered(ctx):
         "find_duplicates", "system_volume", "media_control", "notify", "run_command", "get_system_status",
         "memory_save", "memory_search", "memory_list", "memory_delete", "look_at_screen", "look_through_webcam",
         "start_agent_task", "research_topic", "create_routine", "list_routines", "set_reminder", "plugin_list",
-        "plugin_run", "list_tasks", "control_task", "lock_screen",
+        "plugin_run", "list_tasks", "control_task", "lock_screen", "stock_price", "mt5_status", "mt5_quote",
+        "mt5_positions", "mt5_order", "mt5_close_all", "mt5_autotrade", "hand_gestures", "call_me",
     }
     missing = expected - names
     assert not missing, f"missing tools: {missing}"
@@ -285,7 +286,8 @@ def test_remote_pwa_service_worker_and_phone_icons(ctx):
     assert "viewport-fit=cover" in home and "/icon-192.png" in home
     # Futuristic phone app: hologram canvas, tabs, PC control pad, task-done alerts.
     for marker in ('id="holo"', "HOLOGRAPHIC LINK", 'data-tab="chat"', 'data-tab="tasks"', 'data-action="lock"',
-                   'id="openForm"', "TASK COMPLETE", "requestAnimationFrame(drawHolo)", 'id="toasts"'):
+                   'id="openForm"', "TASK COMPLETE", "requestAnimationFrame(drawHolo)", 'id="toasts"',
+                   "DRAG TO TURN", "PINCH TO ZOOM", "SWIPE TABS", "2× SCAN", "holoData.cpu", "pointerdown", "holoScan"):
         assert marker in home, marker
 
 

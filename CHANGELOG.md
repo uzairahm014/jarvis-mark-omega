@@ -2,6 +2,39 @@
 
 All notable changes to J.A.R.V.I.S. MARK OMEGA.
 
+## 1.0.14 — 2026-12-28
+
+### Holographic phone UI v3 with touch gestures
+- The phone page hero is now a JARVIS-style HUD: an outer tick ring with four gauge arcs (CPU,
+  RAM, GPU, disk), a radar sweep, gyroscope rings, a wire globe and corner brackets.
+- Touch gestures on the hologram: drag to turn the globe (with momentum), pinch to zoom, a quick
+  horizontal swipe switches tab (BRIDGE / CHAT / TASKS), double-tap starts a scan sweep and
+  refreshes the telemetry. A hint line shows the gestures.
+
+### Hand gesture link (Windows webcam)
+- New `hand_gestures` tool (start / stop / status / scan): the webcam watches the hand with
+  OpenCV. Point with one finger to move the mouse cursor, close the hand to click. Needs the
+  `gestures.control` permission (asks first).
+
+### MetaTrader 5 trading (optional, off by default)
+- New tools: `mt5_status`, `mt5_quote`, `mt5_positions`, `mt5_order`, `mt5_close_all`,
+  `mt5_autotrade`. They use the official MetaTrader5 Python package with your installed MT5
+  terminal (added to the Windows build and requirements-optional.txt).
+- Safety: trading is OFF until `trading.enabled` is true; live accounts also need
+  `trading.allow_live`; algorithmic trading must be ON in the terminal; every market order needs
+  a stop loss and a take profit; volume is capped at `trading.max_lot` (0.10); the permissions
+  `trading.trade` and `trading.auto` ask first; every order goes to the audit log.
+- `mt5_autotrade` runs an autonomous XAUUSD strategy: EMA 9/21 cross on closed M5 bars, one
+  position at a time, spread filter, stop loss 6 USD and take profit 12 USD by default (all in
+  settings under `trading.*`). It is a simple rule, not a promise of profit. Test it on a demo
+  account first.
+
+### Call your phone when a task is done (Twilio, optional)
+- When `alerts.call_enabled` is true and Twilio details are set (Account SID, Auth Token, From
+  number, your number), JARVIS calls your phone and speaks the result when a background task
+  completes, fails or is cancelled. Also a `call_me` tool. Needs your own Twilio account; the
+  four fields are listed at the top of `app/core/phone_call.py`.
+
 ## 1.0.13 — 2026-12-28
 
 ### Update verification release
