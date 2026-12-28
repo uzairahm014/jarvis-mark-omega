@@ -362,6 +362,31 @@ def test_stock_price_tool(ctx, monkeypatch):
     assert fail["ok"] is False and "TSLA" in fail["message"]
 
 
+def test_native_mobile_projects_and_workflow_exist():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    checks = {
+        "mobile/android/app/src/main/java/com/jarvis/markomega/remote/MainActivity.java": [
+            "class MainActivity", "ScanContract", "loadUrl(url)", "KEY_URL"],
+        "mobile/android/app/src/main/AndroidManifest.xml": ["android.permission.INTERNET", "android.permission.CAMERA", "usesCleartextTraffic"],
+        "mobile/android/app/build.gradle": ["com.journeyapps:zxing-android-embedded", "JARVIS_ANDROID_KEYSTORE", 'versionName "1.0.15"'],
+        "mobile/android/settings.gradle": ["include ':app'"],
+        "mobile/ios/project.yml": ["JarvisRemote", "CODE_SIGNING_ALLOWED: NO", "NSAllowsLocalNetworking", 'MARKETING_VERSION: "1.0.15"'],
+        "mobile/ios/JarvisRemote/RootView.swift": ["WKWebView", "pc_url", "CONNECT"],
+        "mobile/ios/JarvisRemote/JarvisRemoteApp.swift": ["@main", "RootView()"],
+        "mobile/scripts/make_icons.py": ["def android", "def ios", "AppIcon.appiconset"],
+        ".github/workflows/mobile.yml": ["macos-15", "assembleRelease", "xcodegen generate",
+                                         "JARVIS-Remote-Android.apk", "JARVIS-Remote-iOS-unsigned.ipa",
+                                         "ANDROID_KEYSTORE_BASE64", "apksigner"],
+    }
+    for rel, markers in checks.items():
+        text = (root / rel).read_text(encoding="utf-8")
+        for marker in markers:
+            assert marker in text, f"{marker} missing from {rel}"
+    assert (root / "mobile/README.md").exists()
+
+
 def test_remote_phone_link_and_qr(ctx, monkeypatch):
     from app.remote import server as remote_module
 

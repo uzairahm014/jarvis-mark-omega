@@ -434,7 +434,7 @@
 <body>
 <div class="backdrop" aria-hidden="true"></div>
 <div class="scanlines" aria-hidden="true"></div>
-<div class="rail" aria-hidden="true"><b>J.A.R.V.I.S.</b> MARK Ω — PERSONAL INTELLIGENCE — BUILD 1.0.14</div>
+<div class="rail" aria-hidden="true"><b>J.A.R.V.I.S.</b> MARK Ω — PERSONAL INTELLIGENCE — BUILD 1.0.15</div>
 
 <div id="boot" aria-hidden="true">
   <div class="boot-box">
@@ -486,7 +486,7 @@
     <div class="wrap">
       <div class="hero-grid">
         <div>
-          <div class="statusline"><span class="dot"></span> <b>System online</b> <i>/</i> Build 1.0.14 <i>/</i> Windows 11 <i>/</i> Open source</div>
+          <div class="statusline"><span class="dot"></span> <b>System online</b> <i>/</i> Build 1.0.15 <i>/</i> Windows 11 <i>/</i> Open source</div>
           <h1 id="hero-title">J.A.R.V.I.S.<span class="h-sub">MARK Ω</span></h1>
           <p class="greet"><span id="greetText">Good evening, sir. All systems are online.</span><span class="caret" aria-hidden="true"></span></p>
           <p class="lead">The assistant your PC deserves. It hears you, talks back, sees your screen, controls your apps and files, and finishes long jobs while you are away. It runs on your own machine. Every button is wired to real code.</p>
@@ -500,7 +500,7 @@
           <div class="specs">
             <div class="spec"><small>Platform</small><b>Windows 10 / 11</b><span>64-bit desktop app</span></div>
             <div class="spec"><small>Package</small><b>Setup EXE</b><span>Installs and updates itself</span></div>
-            <div class="spec"><small>Version</small><b>1.0.14</b><span>Free and open source</span></div>
+            <div class="spec"><small>Version</small><b>1.0.15</b><span>Free and open source</span></div>
             <div class="spec"><small>Guardrails</small><b>64 tests</b><span>55 built-in tools</span></div>
           </div>
         </div>
@@ -719,10 +719,11 @@
         </ol>
         <div class="phone-panel frame reveal">
           <span class="p-kicker">REMOTE LINK // IPHONE + ANDROID</span>
-          <h3>Install it on iPhone and Android as an app</h3>
-          <p>Scan the QR code on the PC (Settings → Remote Access) or type the phone link. On iPhone and iPad use <strong>Share → Add to Home Screen</strong>; on Android use <strong>Chrome → ⋮ → Install app</strong> or Add to home screen. It opens full-screen with its own JARVIS icon and title, like a native app — with no App Store and no Play Store.</p>
+          <h3>Native apps for Android and iPhone</h3>
+          <p><strong>Android:</strong> <a href="https://github.com/uzairahm014/jarvis-mark-omega/releases/latest/download/JARVIS-Remote-Android.apk">download the APK</a> (signed), open it on the phone and allow the install. <strong>iPhone / iPad:</strong> <a href="https://github.com/uzairahm014/jarvis-mark-omega/releases/latest/download/JARVIS-Remote-iOS-unsigned.ipa">download the iOS app</a>; it is built unsigned by GitHub Actions, so install it with AltStore or Sideloadly (they sign it with your Apple ID), or sign it for TestFlight with an Apple Developer account.</p>
+          <p>Both native apps ask once for the phone link shown in JARVIS (Settings → Remote Access) — type it, or scan its QR code on Android. Or skip the install: scan the QR code on the PC with the phone camera, pair in the browser and use <strong>Add to Home Screen</strong> (iPhone: Safari) or <strong>Install app</strong> (Android: Chrome).</p>
           <p>A futuristic HUD with a live holographic globe and gauge ring, live CPU, RAM, GPU and disk telemetry, and a PC control pad: lock the PC, change volume, play or pause media, or open an app by name. Touch the hologram: drag to turn it, pinch to zoom, swipe to change tab, double-tap to scan. Chat with JARVIS by text or voice, ask for things like a stock price, and get an alert with a tone when a background task finishes.</p>
-          <div class="note"><span><b>Why there is no .ipa or store app:</b> an iOS app package must be built and signed with Apple tools on a Mac and an Apple Developer account. This is a Windows desktop app, so the real iPhone and Android path is the installable web app (PWA) served by your PC. There is no App Store or Play Store listing.</span></div>
+          <div class="note"><span><b>How it is built:</b> GitHub Actions builds and signs the Android APK and builds the iOS app on a Mac runner on every version tag. The apps connect straight to your PC — no cloud relay. A store listing (Play Store or App Store) still needs your own store accounts and review.</span></div>
         </div>
       </div>
     </div>
@@ -755,7 +756,7 @@
         </details>
         <details>
           <summary><span class="q">Q.05</span><span>Is there an iPhone or Android app?</span><span class="plus" aria-hidden="true"></span></summary>
-          <div class="body"><p>Yes — the JARVIS Remote web app (PWA) served by your PC. Scan the QR code in Settings → Remote Access, pair once, then add it to the home screen: on iPhone use Safari → Share → Add to Home Screen, on Android use Chrome → ⋮ → Install app or Add to home screen. A native App Store or Play Store package would need a cloud relay and store accounts; Apple also requires a Mac to build and sign iOS apps. The phone app talks straight to your PC — see the Phone section above.</p></div>
+          <div class="body"><p>Yes — two native apps. Android: download the signed APK from the latest release and open it on the phone. iPhone and iPad: the native app is built by GitHub Actions as an unsigned .ipa; install it with AltStore or Sideloadly (they sign it with your Apple ID), or sign it for TestFlight or the App Store with an Apple Developer account. Both apps ask once for the phone link shown in JARVIS (Settings → Remote Access) — Android can also scan the QR code. You can also skip the install and use the phone browser: scan the QR code, pair once, and add the page to the home screen. The apps talk straight to your PC — no cloud relay.</p></div>
         </details>
         <details>
           <summary><span class="q">Q.06</span><span>Is this an official Iron Man / Marvel product?</span><span class="plus" aria-hidden="true"></span></summary>
@@ -783,7 +784,7 @@
         </a>
         <a class="btn" href="https://github.com/uzairahm014/jarvis-mark-omega">View source on GitHub</a>
       </div>
-      <small>Windows 10 / 11 64-bit · v1.0.14 · Setup EXE · Updates itself</small>
+      <small>Windows 10 / 11 64-bit · v1.0.15 · Setup EXE · Updates itself</small>
     </div>
   </div>
 </main>

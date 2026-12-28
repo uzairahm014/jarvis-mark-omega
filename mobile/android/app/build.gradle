@@ -1,0 +1,50 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.jarvis.markomega.remote'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.jarvis.markomega.remote"
+        minSdk 26
+        targetSdk 34
+        versionCode 15
+        versionName "1.0.15"
+    }
+
+    signingConfigs {
+        release {
+            // The CI workflow writes the keystore from the repository secrets and sets these variables.
+            def ks = System.getenv("JARVIS_ANDROID_KEYSTORE")
+            if (ks != null && !ks.isEmpty() && file(ks).exists()) {
+                storeFile file(ks)
+                storePassword System.getenv("JARVIS_ANDROID_STORE_PASSWORD") ?: ""
+                keyAlias System.getenv("JARVIS_ANDROID_KEY_ALIAS") ?: "jarvis"
+                keyPassword System.getenv("JARVIS_ANDROID_KEY_PASSWORD") ?: ""
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            def ks = System.getenv("JARVIS_ANDROID_KEYSTORE")
+            if (ks != null && !ks.isEmpty() && file(ks).exists()) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.webkit:webkit:1.11.0'
+    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
+}

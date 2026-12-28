@@ -2,6 +2,26 @@
 
 All notable changes to J.A.R.V.I.S. MARK OMEGA.
 
+## 1.0.15 — 2026-12-28
+
+### Native Android and iOS apps (built by GitHub Actions)
+- **Android** (`mobile/android`): Java + WebView app. First run asks for the PC phone link or lets
+  you scan the QR code from Settings -> Remote Access with the camera. The link is saved; the
+  dashboard opens full screen next time. Back goes back, or opens the connect screen to change
+  the PC. Release APK is signed with a keystore held in the repository secrets and checked with
+  `apksigner` in CI.
+- **iOS / iPadOS** (`mobile/ios`): SwiftUI + WKWebView app made with XcodeGen and built on a
+  macOS runner (`xcodebuild`, unsigned). Connect screen asks for the phone link once; a small
+  gear button returns to it.
+- New workflow `.github/workflows/mobile.yml` runs on every `v*` tag and attaches
+  `JARVIS-Remote-Android.apk` and `JARVIS-Remote-iOS-unsigned.ipa` to the GitHub release next to
+  the Windows Setup and ZIP. App icons come from the same art as the phone page
+  (`mobile/scripts/make_icons.py`).
+- Limit: an iPhone only installs an app signed by Apple. The workflow does not hold Apple signing
+  certificates, so the IPA is unsigned (install with AltStore or Sideloadly, or sign it in Xcode
+  with an Apple Developer account). A Play Store or App Store listing needs your own store
+  accounts and review.
+
 ## 1.0.14 — 2026-12-28
 
 ### Holographic phone UI v3 with touch gestures

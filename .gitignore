@@ -16,3 +16,15 @@ secrets.json
 
 # Installer output
 installer/Output/
+
+# Native mobile builds (icons and Xcode project are made by the CI workflow)
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/local.properties
+mobile/android/app/src/main/res/mipmap-*/
+mobile/ios/JarvisRemote/Assets.xcassets/
+mobile/ios/JarvisRemote/Info.plist
+mobile/ios/JarvisRemote.xcodeproj/
+*.ipa
+*.apk
