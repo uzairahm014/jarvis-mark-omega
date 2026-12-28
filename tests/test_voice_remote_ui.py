@@ -283,6 +283,81 @@ def test_remote_pwa_service_worker_and_phone_icons(ctx):
     assert "serviceWorker" in home and "/sw.js" in home
     assert "beforeinstallprompt" in home and "Add to Home Screen" in home and "Add to Home screen" in home
     assert "viewport-fit=cover" in home and "/icon-192.png" in home
+    # Futuristic phone app: hologram canvas, tabs, PC control pad, task-done alerts.
+    for marker in ('id="holo"', "HOLOGRAPHIC LINK", 'data-tab="chat"', 'data-tab="tasks"', 'data-action="lock"',
+                   'id="openForm"', "TASK COMPLETE", "requestAnimationFrame(drawHolo)", 'id="toasts"'):
+        assert marker in home, marker
+
+
+def test_remote_control_runs_pc_tools(ctx, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    server = ctx.remote
+    client = TestClient(server.app)
+    token = client.post("/api/pair", json={"code": server.pairing_code, "name": "Phone"}).json()["token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    # Without a token the control endpoint is closed.
+    assert client.post("/api/control", json={"action": "lock"}).status_code == 401
+
+    calls = []
+
+    def fake_execute(name, args=None):
+        calls.append((name, dict(args or {})))
+        return {"ok": True, "message": f"{name} done"}
+
+    monkeypatch.setattr(ctx.registry, "execute", fake_execute)
+
+    res = client.post("/api/control", headers=headers, json={"action": "volume_up"})
+    assert res.status_code == 200 and res.json() == {"ok": True, "message": "system_volume done"}
+    assert calls[-1] == ("system_volume", {"action": "up"})
+    assert client.post("/api/control", headers=headers, json={"action": "lock"}).status_code == 200
+    assert calls[-1] == ("lock_screen", {})
+    assert client.post("/api/control", headers=headers, json={"action": "play_pause"}).status_code == 200
+    assert calls[-1] == ("media_control", {"action": "play_pause"})
+    assert client.post("/api/control", headers=headers, json={"action": "open", "value": "notepad"}).status_code == 200
+    assert calls[-1] == ("open_app", {"query": "notepad"})
+
+    # Unknown actions and an empty app name are rejected; a denied tool reports ok=False.
+    assert client.post("/api/control", headers=headers, json={"action": "format_disk"}).status_code == 400
+    assert client.post("/api/control", headers=headers, json={"action": "open", "value": "  "}).status_code == 400
+    monkeypatch.setattr(ctx.registry, "execute", lambda name, args=None: {"ok": False, "denied": True, "message": "Denied by permissions."})
+    denied = client.post("/api/control", headers=headers, json={"action": "volume_down"})
+    assert denied.status_code == 200 and denied.json()["ok"] is False
+    logs = ctx.db.query("SELECT * FROM remote_log")
+    assert any(entry["action"] == "control-volume_up" for entry in logs)
+
+
+def test_stock_price_tool(ctx, monkeypatch):
+    import httpx
+
+    class FakeReply:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"chart": {"result": [{"meta": {"regularMarketPrice": 213.4, "chartPreviousClose": 210.0, "currency": "USD"}}]}}
+
+    seen = {}
+
+    def fake_get(url, params=None, headers=None, timeout=None):
+        seen["url"] = url
+        return FakeReply()
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+    result = ctx.registry.execute("stock_price", {"symbol": "aapl"})
+    assert result["ok"] is True
+    assert seen["url"].endswith("/AAPL")
+    assert "AAPL: 213.40 USD" in result["message"] and "+3.40" in result["message"] and "▲" in result["message"]
+    assert result["symbol"] == "AAPL" and result["price"] == 213.4
+    bad = ctx.registry.execute("stock_price", {"symbol": "  "})
+    assert bad["ok"] is False and "stock symbol" in bad["message"].lower()
+
+    def boom(*args, **kwargs):
+        raise httpx.ConnectError("offline")
+
+    monkeypatch.setattr(httpx, "get", boom)
+    fail = ctx.registry.execute("stock_price", {"symbol": "TSLA"})
+    assert fail["ok"] is False and "TSLA" in fail["message"]
 
 
 def test_remote_phone_link_and_qr(ctx, monkeypatch):

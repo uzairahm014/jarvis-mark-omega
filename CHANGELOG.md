@@ -2,6 +2,33 @@
 
 All notable changes to J.A.R.V.I.S. MARK OMEGA.
 
+## 1.0.12 — 2026-12-28
+
+### Phone app v2 — futuristic holographic dashboard (iPhone, iPad, Android)
+- New look: dark HUD with corner brackets, scan lines, neon cyan glow and a **live hologram** — an
+  animated wireframe globe with gyroscope rings drawn on a canvas. It brightens while JARVIS
+  thinks, switches to GAMING MODE and dims to STANDBY/LINK LOST with the PC state.
+- Bottom tab bar: **BRIDGE** (hologram, live telemetry, PC control), **CHAT** (conversation with
+  voice input) and **TASKS** (status, progress, pause/resume buttons).
+- **PC control pad** on the phone: LOCK PC, PLAY/PAUSE, NEXT, VOL −, VOL +, MUTE and a field to
+  open an app, folder or web address on the PC. Each button calls the new `/api/control` endpoint,
+  which runs the same desktop tools (and the same permission rules) as the assistant. A phone
+  device that is not paired gets 401; unknown actions get 400.
+- **Alert when a task is done**: the page watches background tasks and shows a "TASK COMPLETE" /
+  "TASK FAILED" message with a short tone and vibration when a running task ends.
+- Chat history, pairing, install button (Install app on Android; Add to Home Screen on iPhone) kept.
+
+### New desktop tool: stock price
+- `stock_price(symbol)` reads the current price and daily change of a stock, ETF or index
+  (for example AAPL, TSLA, ^GSPC) and reports it in chat on the PC and on the phone.
+
+### Phone server fix in the installed build
+- The installed build started the phone server (after the 1.0.11 WebSocket fix) but requests hung:
+  uvicorn picked the optional `httptools` accelerator, which is only partly bundled. The phone
+  server now pins the pure-Python `h11` HTTP protocol (`http="h11"`, `ws=None`).
+- Verified on the installed 1.0.11 build that the server listens; the h11 fix itself is checked on
+  the installed 1.0.12 build with real HTTP requests to `/`, `/sw.js`, the manifest and the icons.
+
 ## 1.0.11 — 2026-12-28
 
 ### Phone server fix in the installed build

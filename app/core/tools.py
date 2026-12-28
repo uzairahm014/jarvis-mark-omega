@@ -208,6 +208,9 @@ class ToolRegistry:
                  lambda command, cwd=None: terminal.run_command(command, cwd, permissions=perms), "system")
         self.add("get_system_status", "Get live CPU, RAM, GPU, disk, network values and the active window.",
                  _obj({}), lambda: self._system_status(), "system")
+        self.add("stock_price", "Get the current price and daily change of a stock, ETF or index by ticker symbol (for example AAPL, TSLA, MSFT, ^GSPC).",
+                 _obj({"symbol": {"type": "string", "description": "Ticker symbol, for example AAPL"}}, ["symbol"]),
+                 lambda symbol: self._stock_price(symbol), "research")
 
         # ---------- memory ----------
         self.add("memory_save", "Save a durable fact, preference, project detail or instruction about the user.",
@@ -289,6 +292,37 @@ class ToolRegistry:
         window = sample.get("active_window") or {}
         lines.append(f"Active window: {window.get('title')} ({window.get('process')})")
         return {"ok": True, "message": "\n".join(lines)}
+
+    def _stock_price(self, symbol: str) -> dict[str, Any]:
+        import httpx
+
+        sym = "".join(ch for ch in str(symbol).upper().strip() if ch.isalnum() or ch in ".-^=")[:16]
+        if not sym:
+            return {"ok": False, "message": "Give a stock symbol, for example AAPL."}
+        try:
+            res = httpx.get(
+                f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}",
+                params={"range": "1d", "interval": "1d"},
+                headers={"User-Agent": "Mozilla/5.0 (JARVIS MARK OMEGA)"}, timeout=12.0,
+            )
+            res.raise_for_status()
+            meta = res.json()["chart"]["result"][0]["meta"]
+            price = meta.get("regularMarketPrice")
+            prev = meta.get("chartPreviousClose") or meta.get("previousClose")
+            currency = meta.get("currency", "")
+            if price is None:
+                raise ValueError("no price in the reply")
+            price = float(price)
+            change = (price - float(prev)) if prev else None
+            pct = (change / float(prev) * 100.0) if prev else None
+            arrow = "▲" if (change or 0) > 0 else ("▼" if (change or 0) < 0 else "■")
+            message = f"{sym}: {price:,.2f} {currency}".strip()
+            if change is not None:
+                message += f"  {arrow} {change:+,.2f} ({pct:+.2f}%)"
+            return {"ok": True, "message": message, "symbol": sym, "price": price, "currency": currency,
+                    "change": change, "change_percent": pct}
+        except Exception as exc:
+            return {"ok": False, "message": f"Could not read the price for {sym}: {exc}"}
 
     def _memory_save(self, content: str, category: str = "general", importance: int = 3) -> dict[str, Any]:
         memory = self.services["memory"]

@@ -1,7 +1,7 @@
 # J.A.R.V.I.S. MARK OMEGA — Development Status
 
 Last updated: 2026-12-28
-Version: 1.0.11
+Version: 1.0.12
 Platform: Windows 11 (developed and verified on the target PC: Ryzen 9 9950X3D, RTX 5070 Ti, 32 GB RAM)
 
 ## 1. Current project state
@@ -22,7 +22,7 @@ say so in the UI and in logs.
   the mini overlay, the compact window and the boot sequence were captured and reviewed. The setup
   wizard was rendered page by page (widget grab) and reviewed after the HUD restyle.
 - Setup wizard verified headlessly through all six pages to FINISH.
-- Automated test suite: **64 tests, all passing** (see section 5).
+- Automated test suite: **74 tests, all passing** (see section 5).
 
 Data folder: `%USERPROFILE%\.jarvis_mark_omega` (config.json, secrets.json, jarvis.db, screenshots,
 tts cache, faces, models, tasks, reports).
@@ -156,13 +156,14 @@ plugins: plugin_list, plugin_run
 | Face activation rules | Partial | Known faces raise a recognition event and activity note; there is no rule editor for per-person activation actions. |
 | Cloud speech: other STT vendors | Not implemented | Groq and OpenAI Whisper only (OpenAI-compatible). |
 | Remote: TLS | Not built in | Use Tailscale Serve or a private tailnet. |
-| Remote: notifications list/files push | Partial | Phone can send notifications to PC; PC tasks/status polled; no push notifications to the phone. |
+| Remote: phone app | Working | Installable web app (PWA) for iPhone, iPad and Android served by the PC: live hologram canvas, telemetry, PC control pad (lock, volume, media, open app), chat, tasks, task-done alert with tone. Install button + Add to Home Screen help. No native .ipa/.apk. |
+| Remote: notifications list/files push | Partial | Phone can send notifications to PC; PC tasks/status polled every 3 s; task-done alert shows while the page is open (no background push service; LAN HTTP has no Web Push). |
 | Plugin marketplace listing | Local only | Install from local folder; no remote marketplace catalogue. |
 | Media "playback position" | Not implemented | Play/pause/next/previous/stop via media keys; no position tracking. |
 | Coding assistant UI | Via agent/tools | Reads/writes code files, runs PowerShell/tests through tools; no dedicated code editor view. |
-| Auto updates | Not implemented | Re-run installer/build scripts to update. |
+| Auto updates | Working | In-app updater downloads the release ZIP, swaps files with a generated script, restarts and keeps the data folder (v1.0.10 script fixes: PowerShell wait loop, `rd /S /Q` stage cleanup, DEVNULL handles). |
 | Calendar provider integration | Not implemented | Reminders + daily routines act as the organiser. |
-| PyInstaller / Inno Setup build | Scripts provided, not executed here | Building the exe needs PyInstaller download; Inno Setup is not installed on this PC. |
+| PyInstaller / Inno Setup build | Working in CI | GitHub Actions builds the exe and the Setup EXE and publishes them to GitHub Releases. |
 | Black-box UI automation tests | Partial | Off-screen/real-display smoke scripts and headless wizard test exist; no full end-to-end interaction suite. |
 
 ## 5. Testing results (executed)
@@ -176,8 +177,8 @@ Command: `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider` (with `JARV
 | Providers, router fallback, OpenAI-compatible parsing, health | 8 | pass |
 | Assistant tool loop, streaming, regenerate, agent plan/pause/resume/cancel | 11 | pass |
 | Research, verification, routines, reminders, plugins | 15 | pass |
-| Wake word, speech helpers, TTS, remote auth/endpoints, UI imports/assets, wizard, tool inventory | 13 | pass |
-| **Total** | **64** | **all pass** |
+| Wake word, speech helpers, TTS, remote auth/endpoints/PWA/control, stock tool, UI imports/assets, wizard, tool inventory | 23 | pass |
+| **Total** | **74** | **all pass** |
 
 Manual/automated runtime checks executed:
 - `scripts/ui_smoke.py` (off-screen): 8 page screenshots saved, no exceptions.
