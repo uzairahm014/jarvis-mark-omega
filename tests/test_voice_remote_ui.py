@@ -137,6 +137,34 @@ def test_remote_files_are_restricted(ctx, tmp_path):
     assert outside.status_code == 403
 
 
+def test_remote_server_starts_for_real(ctx, tmp_path):
+    """Start the real uvicorn server on a free port and fetch the phone page."""
+    import socket
+    import urllib.request
+
+    from app.remote.server import RemoteServer
+
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    ctx.settings.set("remote.host", "127.0.0.1", save=False)
+    ctx.settings.set("remote.port", port, save=False)
+    srv = RemoteServer(ctx.services)
+    try:
+        ok, message = srv.start()
+        assert ok, message
+        assert srv.running and srv.phone_ready is False
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as response:
+            body = response.read().decode("utf-8")
+        assert response.status == 200 and "JARVIS REMOTE" in body and "serviceWorker" in body
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/sw.js", timeout=5) as response:
+            assert response.status == 200 and b"caches" in response.read()
+    finally:
+        srv.stop()
+        ctx.settings.set("remote.port", 8765, save=False)
+    assert srv.running is False
+
+
 def test_remote_server_settings_default_localhost(ctx):
     assert ctx.settings.get("remote.host") == "127.0.0.1"
     assert ctx.settings.get("remote.port") == 8765

@@ -365,7 +365,9 @@ class RemoteServer:
         port = int(self.settings.get("remote.port", 8765))
         try:
             import uvicorn
-            config = uvicorn.Config(self.app, host=host, port=port, log_level="warning", access_log=False)
+            # The phone server has no WebSocket endpoints. Turning WebSocket support off avoids an
+            # optional uvicorn import (websockets) that the frozen Windows build does not ship.
+            config = uvicorn.Config(self.app, host=host, port=port, log_level="warning", access_log=False, ws=None)
             server = uvicorn.Server(config)
             server.install_signal_handlers = lambda: None  # type: ignore[method-assign]
             self._server = server

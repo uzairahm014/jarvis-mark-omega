@@ -4,9 +4,13 @@ All notable changes to J.A.R.V.I.S. MARK OMEGA.
 
 ## 1.0.11 — 2026-12-28
 
-### Update target for the installed-update verification
-- Version used as the test update: an installed 1.0.10 copy updates itself to 1.0.11, restarts
-  and keeps its settings and data folder.
+### Phone server fix in the installed build
+- The installed (frozen) build could not start the phone server: uvicorn tried to import the
+  optional `websockets` package, which the Windows build does not ship, and the server thread
+  stopped. The phone server now turns WebSocket support off (`ws=None`); the phone dashboard
+  uses plain HTTP requests only, so nothing is lost. Verified on the installed build.
+- Version used as the test update: an installed 1.0.10 copy is updated to the next release,
+  restarts and keeps its settings and data folder.
 
 ## 1.0.10 — 2026-12-28
 
