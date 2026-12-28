@@ -2,6 +2,12 @@
 
 All notable changes to J.A.R.V.I.S. MARK OMEGA.
 
+## 1.0.11 — 2026-12-28
+
+### Update target for the installed-update verification
+- Version used as the test update: an installed 1.0.10 copy updates itself to 1.0.11, restarts
+  and keeps its settings and data folder.
+
 ## 1.0.10 — 2026-12-28
 
 ### Update wait loop fix (found by the installed-update test)
