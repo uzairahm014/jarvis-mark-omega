@@ -2,6 +2,13 @@
 
 All notable changes to J.A.R.V.I.S. MARK OMEGA.
 
+## 1.0.13 — 2026-12-28
+
+### Update verification release
+- Same features as 1.0.12. This version is offered by the UPDATE button to an installed 1.0.12
+  copy, to verify the self-update path end to end (UPDATE → ZIP download → file swap → restart →
+  settings and data folder kept, phone server still up on the new build).
+
 ## 1.0.12 — 2026-12-28
 
 ### Phone app v2 — futuristic holographic dashboard (iPhone, iPad, Android)

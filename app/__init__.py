@@ -1,5 +1,5 @@
 """J.A.R.V.I.S. MARK OMEGA - personal AI operating system."""
 
-__version__ = "1.0.12"
+__version__ = "1.0.13"
 APP_NAME = "J.A.R.V.I.S. MARK OMEGA"
 TAGLINE = "YOUR PERSONAL INTELLIGENCE. YOUR ENTIRE DIGITAL WORLD."
