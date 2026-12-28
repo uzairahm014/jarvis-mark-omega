@@ -2,6 +2,13 @@
 
 All notable changes to J.A.R.V.I.S. MARK OMEGA.
 
+## 1.0.16 — 2026-12-28
+
+### Same features as 1.0.15, with the Android build fix
+- 1.0.15 failed in CI at the Android `checkReleaseDuplicateClasses` step: zxing-android-embedded
+  brought old kotlin-stdlib-jdk7/jdk8 jars. The app now uses the Kotlin BOM 1.8.22, so the build
+  passes. Windows Setup, the signed Android APK and the iOS app are attached to this release.
+
 ## 1.0.15 — 2026-12-28
 
 ### Native Android and iOS apps (built by GitHub Actions)

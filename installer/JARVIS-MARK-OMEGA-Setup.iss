@@ -6,7 +6,7 @@
 
 #define MyAppName "J.A.R.V.I.S. MARK OMEGA"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.15"
+  #define MyAppVersion "1.0.16"
 #endif
 #define MyAppExeName "JARVIS-MARK-OMEGA.exe"
 #define MyAppPublisher "JARVIS MARK OMEGA"
