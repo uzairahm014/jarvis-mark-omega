@@ -16,7 +16,7 @@ phone app that JARVIS serves from your own PC (`Settings → Remote Access → S
 | Job | Runner | Result |
 |---|---|---|
 | `android` | ubuntu-latest, Java 17, Gradle 8.9, Android SDK | `JARVIS-Remote-Android.apk` (signed when the secrets below exist) |
-| `ios` | macos-15, Xcode, XcodeGen | `JARVIS-Remote-iOS-unsigned.ipa` (unsigned .app in Payload/) |
+| `ios` | macos-15-intel, Xcode, XcodeGen | `JARVIS-Remote-iOS-unsigned.ipa` (unsigned .app in Payload/) |
 
 Both jobs attach their file to the GitHub release of the tag.
 

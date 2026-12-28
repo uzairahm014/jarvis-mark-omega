@@ -90,8 +90,10 @@ jobs:
           gh release upload "$tag" out/JARVIS-Remote-Android.apk --clobber
 
   ios:
-    runs-on: macos-15
-    timeout-minutes: 30
+    # The arm64 macOS pool (macos-15, macos-26) is often out of capacity and cancels jobs after
+    # 15 minutes in the queue (runner-images issue 15291). The Intel image gets runners faster.
+    runs-on: macos-15-intel
+    timeout-minutes: 40
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
