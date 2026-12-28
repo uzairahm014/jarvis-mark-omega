@@ -370,9 +370,9 @@ def test_native_mobile_projects_and_workflow_exist():
         "mobile/android/app/src/main/java/com/jarvis/markomega/remote/MainActivity.java": [
             "class MainActivity", "ScanContract", "loadUrl(url)", "KEY_URL"],
         "mobile/android/app/src/main/AndroidManifest.xml": ["android.permission.INTERNET", "android.permission.CAMERA", "usesCleartextTraffic"],
-        "mobile/android/app/build.gradle": ["com.journeyapps:zxing-android-embedded", "JARVIS_ANDROID_KEYSTORE", 'versionName "1.0.16"'],
+        "mobile/android/app/build.gradle": ["com.journeyapps:zxing-android-embedded", "JARVIS_ANDROID_KEYSTORE", 'versionName "1.0.17"'],
         "mobile/android/settings.gradle": ["include ':app'"],
-        "mobile/ios/project.yml": ["JarvisRemote", "CODE_SIGNING_ALLOWED: NO", "NSAllowsLocalNetworking", 'MARKETING_VERSION: "1.0.16"'],
+        "mobile/ios/project.yml": ["JarvisRemote", "CODE_SIGNING_ALLOWED: NO", "NSAllowsLocalNetworking", 'MARKETING_VERSION: "1.0.17"'],
         "mobile/ios/JarvisRemote/RootView.swift": ["WKWebView", "pc_url", "CONNECT"],
         "mobile/ios/JarvisRemote/JarvisRemoteApp.swift": ["@main", "RootView()"],
         "mobile/scripts/make_icons.py": ["def android", "def ios", "AppIcon.appiconset"],

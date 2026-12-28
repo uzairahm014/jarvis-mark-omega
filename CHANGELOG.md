@@ -2,6 +2,15 @@
 
 All notable changes to J.A.R.V.I.S. MARK OMEGA.
 
+## 1.0.17 — 2026-12-28
+
+### Same features, iOS build fixed (runner capacity)
+- 1.0.15 and 1.0.16 had Android OK, but the iOS job never got a Mac: GitHub's arm64 hosted
+  macOS pool cancels jobs after about 15 minutes in the queue (capacity shortage since November
+  2026, actions/runner-images#15291). The iOS job now uses `macos-15-intel`, which starts at
+  once. Verified on a main-branch test run: signed Android APK, and an unsigned iOS IPA
+  (360 KB, arm64 Mach-O, Info.plist 1.0.16, app icons in the bundle).
+
 ## 1.0.16 — 2026-12-28
 
 ### Same features as 1.0.15, with the Android build fix
