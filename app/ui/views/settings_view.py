@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout
 
 from ... import __version__
 from ...core.permissions import ALL_PERMISSIONS
+from ...remote.server import qr_png
 from ...voice.audio_engine import list_input_devices, list_output_devices
 
 
@@ -567,8 +568,8 @@ class SettingsView(QWidget):
         layout = QVBoxLayout(page)
         layout.setSpacing(10)
         box, form = _group("PRIVATE PHONE DASHBOARD")
-        info = QLabel("Serve the phone dashboard on your private network. Use Tailscale (or another VPN) and bind to 127.0.0.1 while Tailscale Serve forwards to it, "
-                      "or bind to the Tailscale interface. Never expose this port to the public internet.")
+        info = QLabel("Use JARVIS on your iPhone or Android phone as an installable web app (PWA). Serve the phone dashboard on your private network: "
+                      "bind to 0.0.0.0 — private LAN for home Wi-Fi, or bind to 127.0.0.1 and let Tailscale Serve forward to it. Never expose this port to the public internet.")
         info.setWordWrap(True)
         info.setObjectName("Dim")
         form.addRow(info)
@@ -605,11 +606,35 @@ class SettingsView(QWidget):
         code_row.addWidget(new_btn)
         code_row.addStretch(1)
         pair_form.addRow(code_row)
-        pair_note = QLabel("On your iPhone (Safari), open the dashboard URL, enter this 6-digit code within 10 minutes and name the device. Codes work once.")
+        pair_note = QLabel("On your iPhone (Safari) or Android phone (Chrome), scan the QR code below or open the phone link, enter this 6-digit code within 10 minutes and name the device. Codes work once.")
         pair_note.setWordWrap(True)
         pair_note.setObjectName("Dim")
         pair_form.addRow(pair_note)
         layout.addWidget(pair_box)
+
+        phone_box, phone_form = _group("OPEN ON YOUR PHONE (iOS / ANDROID)")
+        self.phone_qr = QLabel()
+        self.phone_qr.setFixedSize(208, 208)
+        self.phone_qr.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.phone_qr.setStyleSheet("background:#03070c; border:1px solid rgba(0,212,255,.25);")
+        self.phone_qr.setToolTip("Scan this code with the camera on your iPhone or Android phone to open the JARVIS phone app.")
+        self.remote_phone_url = QLabel("")
+        self.remote_phone_url.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.remote_phone_url.setStyleSheet("color:#8fe9ff; font-size: 15px; font-weight: 600;")
+        self.remote_phone_hint = QLabel("")
+        self.remote_phone_hint.setWordWrap(True)
+        self.remote_phone_hint.setObjectName("Dim")
+        phone_row = QHBoxLayout()
+        phone_row.setSpacing(14)
+        phone_row.addWidget(self.phone_qr)
+        phone_col = QVBoxLayout()
+        phone_col.setSpacing(8)
+        phone_col.addWidget(self.remote_phone_url)
+        phone_col.addWidget(self.remote_phone_hint)
+        phone_col.addStretch(1)
+        phone_row.addLayout(phone_col, 1)
+        phone_form.addRow(phone_row)
+        layout.addWidget(phone_box)
 
         devices_box, dev_layout = _group("PAIRED DEVICES")
         self.device_list = QListWidget()
@@ -655,6 +680,7 @@ class SettingsView(QWidget):
             self.pair_code.setText("------")
             if not self.remote_url.text():
                 self.remote_url.setText("Remote server stopped." if not self.settings.get("remote.enabled", False) else (remote.error or "Not running."))
+        self._refresh_phone_box()
         self.device_list.clear()
         for device in self.ctx.db.query("SELECT * FROM remote_devices ORDER BY created_at DESC"):
             last = time.strftime("%Y-%m-%d %H:%M", time.localtime(device["last_seen"])) if device["last_seen"] else "never"
@@ -666,6 +692,37 @@ class SettingsView(QWidget):
 
     def refresh_remote(self) -> None:
         self._refresh_remote_panel()
+
+    def _refresh_phone_box(self) -> None:
+        """Show the phone link and a scan-able QR code when the server accepts phone connections."""
+        from PySide6.QtGui import QPixmap
+
+        remote = self.ctx.remote
+        if remote.phone_ready:
+            url = remote.phone_url
+            self.remote_phone_url.setText(url)
+            png = qr_png(url, 380)
+            pixmap = QPixmap()
+            if png and pixmap.loadFromData(png, "PNG"):
+                self.phone_qr.setPixmap(pixmap.scaled(200, 200, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+            else:
+                self.phone_qr.clear()
+            self.remote_phone_hint.setText(
+                "Scan this code with the phone camera (same Wi-Fi or the same Tailscale network). Then enter the pairing code. "
+                "iPhone / iPad: Safari → Share → Add to Home Screen. Android: Chrome → ⋮ → Install app or Add to home screen.")
+        elif remote.running:
+            self.remote_phone_url.setText(remote.url + "  (this PC only)")
+            self.phone_qr.clear()
+            self.phone_qr.setText("PC only")
+            self.remote_phone_hint.setText(
+                "The server listens on this PC only, so phones cannot open it yet. Set Bind address to 0.0.0.0 — private LAN / Tailscale interface "
+                "and press SAVE & START, or forward it with Tailscale Serve and use that HTTPS address on the phone.")
+        else:
+            self.remote_phone_url.setText("")
+            self.phone_qr.clear()
+            self.phone_qr.setText("—")
+            self.remote_phone_hint.setText(
+                "Enable the remote dashboard and press SAVE & START. The phone link and QR code for iPhone and Android appear here.")
 
     def _revoke_device(self) -> None:
         item = self.device_list.currentItem()

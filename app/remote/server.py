@@ -1,4 +1,8 @@
-"""Private remote-control server for phone access (Safari-friendly).
+"""Private remote-control server for phone access (iPhone and Android).
+
+The page is an installable web app (PWA): it has a manifest, home-screen icons for
+iOS and Android, a service worker and an install button. The phone talks straight to
+this PC.
 
 Security: pairing code + bearer tokens stored as hashes, session expiry,
 per-request audit logging, localhost binding by default.
@@ -8,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import secrets
+import socket
 import threading
 import time
 from pathlib import Path
@@ -21,10 +26,24 @@ TOKEN_DAYS = 30
 _ICON_CACHE: dict[str, bytes] = {}
 
 
-def _make_icon() -> bytes:
-    """Home-screen icon for iPhone/iPad (apple-touch-icon) and the web app manifest."""
-    if "png" in _ICON_CACHE:
-        return _ICON_CACHE["png"]
+def lan_ip() -> str:
+    """Best guess of this PC's address on the local network (no packet is sent)."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect(("10.255.255.255", 1))
+            return probe.getsockname()[0]
+    except OSError:
+        try:
+            return socket.gethostbyname(socket.gethostname())
+        except OSError:
+            return "127.0.0.1"
+
+
+def _make_icon(size: int = 512, maskable: bool = False) -> bytes:
+    """Home-screen icon for iPhone/iPad (apple-touch-icon), Android and the web app manifest."""
+    key = f"png-{size}-{1 if maskable else 0}"
+    if key in _ICON_CACHE:
+        return _ICON_CACHE[key]
     data = b""
     try:
         import math
@@ -32,30 +51,65 @@ def _make_icon() -> bytes:
 
         from PIL import Image, ImageDraw, ImageFilter
 
-        size, c = 512, 256
+        c = size / 2.0
+        scale = size / 512.0
+        k = 0.85 if maskable else 1.0  # maskable icons keep the art inside the safe zone
         img = Image.new("RGB", (size, size), (3, 7, 12))
         glow = Image.new("RGB", (size, size), (0, 0, 0))
         gd = ImageDraw.Draw(glow)
-        gd.ellipse((c - 130, c - 130, c + 130, c + 130), fill=(0, 150, 200))
-        glow = glow.filter(ImageFilter.GaussianBlur(46))
+        r = 130 * scale * k
+        gd.ellipse((c - r, c - r, c + r, c + r), fill=(0, 150, 200))
+        glow = glow.filter(ImageFilter.GaussianBlur(max(1, 46 * scale)))
         img = Image.blend(img, glow, 0.6)
         d = ImageDraw.Draw(img)
-        for radius, width, col in ((224, 10, (0, 212, 255)), (172, 7, (140, 235, 255)), (120, 5, (0, 170, 215))):
-            d.ellipse((c - radius, c - radius, c + radius, c + radius), outline=col, width=width)
+        for radius, width, col in ((224 * k, 10, (0, 212, 255)), (172 * k, 7, (140, 235, 255)), (120 * k, 5, (0, 170, 215))):
+            rr = radius * scale
+            d.ellipse((c - rr, c - rr, c + rr, c + rr), outline=col, width=max(1, int(width * scale)))
         for angle in range(0, 360, 12):
             rad = math.radians(angle)
-            x1, y1 = c + 196 * math.cos(rad), c + 196 * math.sin(rad)
-            x2, y2 = c + 216 * math.cos(rad), c + 216 * math.sin(rad)
-            d.line((x1, y1, x2, y2), fill=(0, 212, 255), width=5)
-        d.ellipse((c - 82, c - 82, c + 82, c + 82), fill=(110, 235, 255))
-        d.ellipse((c - 48, c - 48, c + 48, c + 48), fill=(245, 254, 255))
+            x1, y1 = c + 196 * k * scale * math.cos(rad), c + 196 * k * scale * math.sin(rad)
+            x2, y2 = c + 216 * k * scale * math.cos(rad), c + 216 * k * scale * math.sin(rad)
+            d.line((x1, y1, x2, y2), fill=(0, 212, 255), width=max(1, int(5 * scale)))
+        rr = 82 * k * scale
+        d.ellipse((c - rr, c - rr, c + rr, c + rr), fill=(110, 235, 255))
+        rr = 48 * k * scale
+        d.ellipse((c - rr, c - rr, c + rr, c + rr), fill=(245, 254, 255))
         buf = BytesIO()
         img.save(buf, format="PNG")
         data = buf.getvalue()
     except Exception:
         data = b""
-    _ICON_CACHE["png"] = data
+    _ICON_CACHE[key] = data
     return data
+
+
+def qr_png(text: str, size: int = 260) -> bytes:
+    """Return a PNG QR code for text: dark modules on a light background, so every camera reads it."""
+    try:
+        from io import BytesIO
+
+        import qrcode
+        from PIL import Image, ImageDraw
+        from qrcode.constants import ERROR_CORRECT_M
+
+        qr = qrcode.QRCode(error_correction=ERROR_CORRECT_M, border=2)
+        qr.add_data(text)
+        qr.make(fit=True)
+        matrix = qr.get_matrix()
+        cells = len(matrix)
+        cell = max(2, size // cells)
+        side = cells * cell
+        img = Image.new("RGB", (side, side), (236, 248, 255))
+        draw = ImageDraw.Draw(img)
+        for y, row in enumerate(matrix):
+            for x, dark in enumerate(row):
+                if dark:
+                    draw.rectangle((x * cell, y * cell, x * cell + cell - 1, y * cell + cell - 1), fill=(3, 7, 12))
+        buf = BytesIO()
+        img.save(buf, format="PNG")
+        return buf.getvalue()
+    except Exception:
+        return b""
 
 
 def _hash(token: str) -> str:
@@ -96,6 +150,20 @@ class RemoteServer:
         host = self.settings.get("remote.host", "127.0.0.1")
         return f"http://{host}:{self.settings.get('remote.port', 8765)}"
 
+    @property
+    def phone_url(self) -> str:
+        """Address to type or scan on the phone: the PC's LAN address when bound to all interfaces."""
+        host = self.settings.get("remote.host", "127.0.0.1")
+        port = self.settings.get("remote.port", 8765)
+        if host in ("0.0.0.0", "::", ""):
+            return f"http://{lan_ip()}:{port}"
+        return f"http://{host}:{port}"
+
+    @property
+    def phone_ready(self) -> bool:
+        """True when the server runs and a phone on the same network (or VPN) can reach it."""
+        return bool(self.running) and self.settings.get("remote.host", "127.0.0.1") in ("0.0.0.0", "::", "")
+
     def _log(self, device: str, action: str, detail: str = "") -> None:
         try:
             self.db.execute("INSERT INTO remote_log(device, action, detail, created_at) VALUES(?,?,?,?)",
@@ -120,24 +188,58 @@ class RemoteServer:
         app = FastAPI(title="JARVIS MARK OMEGA Remote", docs_url=None, redoc_url=None)
         services = self.services
 
+        def png(payload: bytes) -> Response:
+            if not payload:
+                raise HTTPException(status_code=404, detail="Image is not available.")
+            return Response(content=payload, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
         @app.get("/", response_class=HTMLResponse)
         def index() -> str:
             return MOBILE_HTML
 
         @app.get("/manifest.webmanifest")
         def manifest():
-            data = {"name": "JARVIS Remote", "short_name": "JARVIS", "display": "standalone", "orientation": "portrait",
-                    "background_color": "#03070c", "theme_color": "#03070c", "start_url": "/", "scope": "/"}
-            if _make_icon():
-                data["icons"] = [{"src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}]
+            icons = []
+            if _make_icon(512):
+                icons = [
+                    {"src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+                    {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+                    {"src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+                ]
+            data = {
+                "id": "/",
+                "name": "JARVIS MARK OMEGA Remote",
+                "short_name": "JARVIS",
+                "description": "Chat with JARVIS on your PC, watch tasks and system status from your phone.",
+                "lang": "en",
+                "dir": "ltr",
+                "display": "standalone",
+                "orientation": "portrait",
+                "background_color": "#03070c",
+                "theme_color": "#03070c",
+                "start_url": "/",
+                "scope": "/",
+                "categories": ["productivity", "utilities"],
+                "icons": icons,
+            }
             return JSONResponse(data, media_type="application/manifest+json")
 
         @app.get("/icon.png")
         def icon():
-            png = _make_icon()
-            if not png:
-                raise HTTPException(status_code=404, detail="Icon is not available.")
-            return Response(content=png, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+            return png(_make_icon(512))
+
+        @app.get("/icon-192.png")
+        def icon_192():
+            return png(_make_icon(192))
+
+        @app.get("/icon-maskable.png")
+        def icon_maskable():
+            return png(_make_icon(512, maskable=True))
+
+        @app.get("/sw.js")
+        def service_worker():
+            return Response(content=SW_JS, media_type="application/javascript",
+                            headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
 
         @app.post("/api/pair")
         def pair(body: PairRequest):
@@ -292,27 +394,57 @@ class RemoteServer:
         self.running = False
 
 
+SW_JS = r"""const CACHE = 'jarvis-remote-v1';
+const SHELL = ['/', '/manifest.webmanifest', '/icon.png', '/icon-192.png', '/icon-maskable.png'];
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys()
+    .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
+  e.respondWith(
+    fetch(req).then(res => {
+      const copy = res.clone();
+      caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
+      return res;
+    }).catch(() => caches.match(req).then(hit => hit || caches.match('/')))
+  );
+});
+"""
+
 MOBILE_HTML = r"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#03070c">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="JARVIS MARK OMEGA on your phone: chat, system status, tasks and voice through your own PC.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="JARVIS">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="/icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <title>JARVIS Remote</title>
 <style>
 :root{--bg:#03070c;--panel:rgba(10,22,34,.82);--line:rgba(0,212,255,.22);--cyan:#00d4ff;--ice:#8fe9ff;--txt:#dcefff;--dim:#6f8da3;--amber:#ffb020;--red:#ff4d5a}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,#082334 0%,#03070c 60%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;min-height:100vh}
-header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:14px 16px;background:rgba(3,7,12,.9);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,#082334 0%,#03070c 60%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;min-height:100vh;min-height:100dvh;overscroll-behavior-y:contain}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;background:rgba(3,7,12,.9);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
 .logo{width:30px;height:30px;border-radius:50%;border:2px solid var(--cyan);box-shadow:0 0 12px rgba(0,212,255,.6),inset 0 0 8px rgba(0,212,255,.5);display:grid;place-items:center;font-size:9px;letter-spacing:.5px;color:var(--cyan)}
 header h1{font-size:14px;margin:0;letter-spacing:3px;font-weight:600}
 header .state{margin-left:auto;font-size:10px;color:var(--dim);letter-spacing:1px;text-transform:uppercase}
+.ibtn{border:1px solid var(--cyan);background:rgba(0,212,255,.14);color:var(--ice);border-radius:8px;padding:6px 9px;font-size:10px;letter-spacing:1px;font-weight:600}
 main{padding:14px 14px 120px;max-width:720px;margin:0 auto}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
 .card h2{margin:0 0 10px;font-size:11px;letter-spacing:2px;color:var(--ice);text-transform:uppercase;font-weight:600}
@@ -327,8 +459,8 @@ main{padding:14px 14px 120px;max-width:720px;margin:0 auto}
 .msg.user{align-self:flex-end;background:linear-gradient(135deg,#0a5a78,#083a52);border:1px solid rgba(0,212,255,.35);border-bottom-right-radius:4px}
 .msg.assistant{align-self:flex-start;background:rgba(10,26,40,.9);border:1px solid var(--line);border-bottom-left-radius:4px}
 .msg.err{border-color:rgba(255,77,90,.6);color:#ffc4c9}
-.composer{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,rgba(3,7,12,.96) 28%);display:flex;gap:8px;align-items:flex-end}
-.composer textarea{flex:1;resize:none;min-height:46px;max-height:130px;background:rgba(8,22,34,.95);border:1px solid var(--line);color:var(--txt);border-radius:14px;padding:12px 14px;font-size:15px;outline:none;font-family:inherit}
+.composer{position:fixed;left:0;right:0;bottom:0;z-index:10;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,rgba(3,7,12,.96) 28%);display:flex;gap:8px;align-items:flex-end}
+.composer textarea{flex:1;resize:none;min-height:46px;max-height:130px;background:rgba(8,22,34,.95);border:1px solid var(--line);color:var(--txt);border-radius:14px;padding:12px 14px;font-size:16px;outline:none;font-family:inherit}
 .composer button{width:46px;height:46px;border-radius:50%;border:1px solid var(--cyan);background:rgba(0,212,255,.12);color:var(--cyan);font-size:18px;display:grid;place-items:center;flex-shrink:0}
 .composer button:active{background:rgba(0,212,255,.35)}
 .composer button.rec{background:rgba(255,77,90,.2);border-color:var(--red);color:var(--red)}
@@ -338,21 +470,28 @@ main{padding:14px 14px 120px;max-width:720px;margin:0 auto}
 .pill.completed{color:#71f0a8;border-color:rgba(113,240,168,.4)}.pill.failed,.pill.cancelled{color:var(--red);border-color:rgba(255,77,90,.4)}.pill.running{color:var(--amber);border-color:rgba(255,176,32,.4)}
 .mini{font-size:11px;color:var(--dim);margin-top:8px;line-height:1.5}
 .tbtn{border:1px solid var(--line);background:rgba(0,212,255,.08);color:var(--ice);border-radius:8px;padding:5px 9px;font-size:11px;margin-left:auto}
-.hidden{display:none}
+.hidden{display:none!important}
 input.pair{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:rgba(8,22,34,.95);color:var(--txt);font-size:18px;letter-spacing:6px;text-align:center;outline:none;margin-bottom:10px}
+input.pair.name{letter-spacing:0;font-size:16px;text-align:left}
 button.primary{width:100%;padding:13px;border-radius:12px;border:1px solid var(--cyan);background:rgba(0,212,255,.16);color:var(--cyan);font-size:14px;letter-spacing:1px}
+.netbar{position:fixed;left:0;right:0;bottom:calc(66px + env(safe-area-inset-bottom));z-index:9;background:rgba(40,26,4,.96);color:#ffcf7a;text-align:center;font-size:11px;letter-spacing:.5px;padding:8px 10px;border-top:1px solid rgba(255,176,32,.35);border-bottom:1px solid rgba(255,176,32,.35)}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#061420;border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -12px 40px rgba(0,0,0,.6)}
+.sheet h2{margin:0 0 8px;font-size:12px;letter-spacing:2px;color:var(--ice)}
+.steps{margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.65}
+.steps b{color:var(--ice)}
 </style>
 </head>
 <body>
-<header><div class="logo">Ω</div><h1>JARVIS REMOTE</h1><span class="state" id="conn">offline</span></header>
+<header><div class="logo">Ω</div><h1>JARVIS REMOTE</h1><span class="state" id="conn">offline</span><button class="ibtn hidden" id="installBtn">INSTALL</button></header>
 <main>
   <section id="pairCard" class="card hidden">
     <h2>Pair this device</h2>
-    <p class="mini">On the PC open JARVIS, go to Settings → Remote Access and read the 6-digit pairing code. Keep JARVIS on a private network such as Tailscale.</p>
-    <input class="pair" id="code" inputmode="numeric" maxlength="6" placeholder="000000">
-    <input class="pair" id="devname" style="letter-spacing:0;font-size:14px;text-align:left" placeholder="Device name (e.g. iPhone)">
+    <p class="mini">On the PC open JARVIS, go to Settings → Remote Access and read the 6-digit pairing code (a QR code is next to it). Keep JARVIS on a private network such as your home Wi-Fi or Tailscale.</p>
+    <input class="pair" id="code" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code">
+    <input class="pair name" id="devname" placeholder="Device name (e.g. iPhone or Galaxy)">
     <button class="primary" id="pairBtn">PAIR</button>
     <p class="mini" id="pairErr"></p>
+    <p class="mini">iPhone or iPad: use Safari, then Share → Add to Home Screen. Android: use Chrome, then ⋮ → Add to Home screen (or Install app). JARVIS then opens full screen like an app.</p>
   </section>
 
   <div id="app" class="hidden">
@@ -379,16 +518,70 @@ button.primary{width:100%;padding:13px;border-radius:12px;border:1px solid var(-
   </div>
 </main>
 
+<div class="netbar hidden" id="netbar">No connection to your PC. Retrying…</div>
+
 <div class="composer hidden" id="composer">
   <button id="micBtn" title="Voice">🎙</button>
-  <textarea id="input" rows="1" placeholder="Ask JARVIS…"></textarea>
+  <textarea id="input" rows="1" placeholder="Ask JARVIS…" enterkeyhint="send" autocapitalize="sentences"></textarea>
   <button id="sendBtn" title="Send">➤</button>
+</div>
+
+<div class="sheet hidden" id="installHelp">
+  <h2 id="helpTitle">INSTALL THE APP</h2>
+  <div id="helpIOS">
+    <p class="mini" style="margin-top:0">On iPhone or iPad, use Safari:</p>
+    <ol class="steps">
+      <li>Tap the <b>Share</b> button (the square with an arrow).</li>
+      <li>Scroll the menu and tap <b>Add to Home Screen</b>.</li>
+      <li>Tap <b>Add</b>. JARVIS opens full screen with its own icon.</li>
+    </ol>
+  </div>
+  <div id="helpAndroid">
+    <p class="mini" style="margin-top:0">On Android, use Chrome:</p>
+    <ol class="steps">
+      <li>Tap the <b>⋮</b> menu at the top right.</li>
+      <li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li>
+      <li>Tap <b>Install</b>. JARVIS opens full screen with its own icon.</li>
+    </ol>
+  </div>
+  <button class="primary" id="helpClose" style="margin-top:14px">GOT IT</button>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
 let token = localStorage.getItem('jarvis_token') || '';
-let recognition = null, recording = false;
+let recognition = null, recording = false, statusTimer = null;
+const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
+}
+
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); deferredPrompt = e;
+  if (!standalone) $('installBtn').classList.remove('hidden');
+});
+window.addEventListener('appinstalled', () => { deferredPrompt = null; $('installBtn').classList.add('hidden'); });
+if (!standalone) $('installBtn').classList.remove('hidden');
+$('installBtn').onclick = async () => {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    try { await deferredPrompt.userChoice; } catch (e) {}
+    deferredPrompt = null; $('installBtn').classList.add('hidden');
+    return;
+  }
+  $('helpIOS').classList.toggle('hidden', !isIOS);
+  $('helpAndroid').classList.toggle('hidden', isIOS);
+  $('helpTitle').textContent = isIOS ? 'ADD TO YOUR IPHONE' : 'INSTALL ON YOUR ANDROID PHONE';
+  $('installHelp').classList.remove('hidden');
+};
+$('helpClose').onclick = () => $('installHelp').classList.add('hidden');
+
+function setOnline(ok){ $('netbar').classList.toggle('hidden', ok); if (!ok) $('conn').textContent = 'offline'; }
+window.addEventListener('offline', () => setOnline(false));
+window.addEventListener('online', () => setOnline(true));
 
 async function api(path, opts={}){
   opts.headers = Object.assign({'Content-Type':'application/json', 'Authorization':'Bearer ' + token}, opts.headers||{});
@@ -425,7 +618,7 @@ function addMsg(role, text, err){
 async function refreshStatus(){
   try{
     const s = await api('/api/status');
-    $('conn').textContent = 'online';
+    $('conn').textContent = 'online'; setOnline(true);
     $('mCpu').textContent = (s.cpu ?? '–') + '%'; $('bCpu').style.width = (s.cpu||0)+'%';
     $('mRam').textContent = (s.ram ?? '–') + '%'; $('bRam').style.width = (s.ram||0)+'%';
     if(s.gpu){ $('mGpu').textContent = (s.gpu.util ?? '–') + '%'; $('bGpu').style.width = (s.gpu.util||0)+'%'; } else { $('mGpu').textContent = 'n/a'; }
@@ -433,7 +626,7 @@ async function refreshStatus(){
     const w = s.active_window || {};
     $('win').textContent = (w.title ? 'Active: ' + w.title + (w.process ? ' (' + w.process + ')' : '') : '') + (s.ai && s.ai.model ? '\nModel: ' + s.ai.model : '');
     renderTasks(s.tasks || []);
-  }catch(e){ $('conn').textContent = 'offline'; }
+  }catch(e){ $('conn').textContent = 'offline'; setOnline(false); }
 }
 function renderTasks(tasks){
   const box = $('tasks');
@@ -493,7 +686,8 @@ async function startApp(){
     $('messages').innerHTML = '';
     (h.messages || []).forEach(m => addMsg(m.role === 'user' ? 'user' : 'assistant', m.content));
     refreshStatus();
-    setInterval(refreshStatus, 3000);
+    if (statusTimer) clearInterval(statusTimer);
+    statusTimer = setInterval(refreshStatus, 3000);
   }catch(e){ showPair(); }
 }
 if(token){ startApp(); } else { showPair(); }

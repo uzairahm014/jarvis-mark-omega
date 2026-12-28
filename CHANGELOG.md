@@ -2,6 +2,21 @@
 
 All notable changes to J.A.R.V.I.S. MARK OMEGA.
 
+## 1.0.9 — 2026-12-24
+
+### JARVIS on iPhone and Android
+- The phone dashboard is now a complete installable web app (PWA): service worker (the app opens
+  from the home screen even when the PC is offline), 192 px, 512 px and maskable home-screen
+  icons, a web manifest with app id, and an INSTALL button inside the page.
+- Install help inside the page for both phones: iPhone / iPad (Safari → Share → Add to Home Screen)
+  and Android (Chrome → ⋮ → Install app or Add to home screen).
+- Settings → Remote Access now shows the phone link (the PC's LAN address, not 0.0.0.0) and a
+  QR code to scan with the phone camera. When the server listens on this PC only, the panel says
+  how to open it for phones.
+- The phone page shows a connection bar when the PC cannot be reached, and keeps the chat text
+  size at 16 px so iOS does not zoom on focus.
+- `qrcode` added to requirements and to the Windows build.
+
 ## 1.0.8 — 2026-12-24
 
 ### Update launcher fix (found by the installed-update test)

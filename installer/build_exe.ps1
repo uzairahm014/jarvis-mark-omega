@@ -42,6 +42,7 @@ $argsList = @(
     "--add-data", "$assets;app/ui/assets",
     "--add-data", "$examples;plugins_examples",
     "--collect-all", "uvicorn",
+    "--collect-all", "qrcode",
     "run_jarvis.pyw"
 )
 

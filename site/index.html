@@ -434,7 +434,7 @@
 <body>
 <div class="backdrop" aria-hidden="true"></div>
 <div class="scanlines" aria-hidden="true"></div>
-<div class="rail" aria-hidden="true"><b>J.A.R.V.I.S.</b> MARK Ω — PERSONAL INTELLIGENCE — BUILD 1.0.8</div>
+<div class="rail" aria-hidden="true"><b>J.A.R.V.I.S.</b> MARK Ω — PERSONAL INTELLIGENCE — BUILD 1.0.9</div>
 
 <div id="boot" aria-hidden="true">
   <div class="boot-box">
@@ -486,7 +486,7 @@
     <div class="wrap">
       <div class="hero-grid">
         <div>
-          <div class="statusline"><span class="dot"></span> <b>System online</b> <i>/</i> Build 1.0.8 <i>/</i> Windows 11 <i>/</i> Open source</div>
+          <div class="statusline"><span class="dot"></span> <b>System online</b> <i>/</i> Build 1.0.9 <i>/</i> Windows 11 <i>/</i> Open source</div>
           <h1 id="hero-title">J.A.R.V.I.S.<span class="h-sub">MARK Ω</span></h1>
           <p class="greet"><span id="greetText">Good evening, sir. All systems are online.</span><span class="caret" aria-hidden="true"></span></p>
           <p class="lead">The assistant your PC deserves. It hears you, talks back, sees your screen, controls your apps and files, and finishes long jobs while you are away. It runs on your own machine. Every button is wired to real code.</p>
@@ -500,7 +500,7 @@
           <div class="specs">
             <div class="spec"><small>Platform</small><b>Windows 10 / 11</b><span>64-bit desktop app</span></div>
             <div class="spec"><small>Package</small><b>Setup EXE</b><span>Installs and updates itself</span></div>
-            <div class="spec"><small>Version</small><b>1.0.8</b><span>Free and open source</span></div>
+            <div class="spec"><small>Version</small><b>1.0.9</b><span>Free and open source</span></div>
             <div class="spec"><small>Guardrails</small><b>64 tests</b><span>55 built-in tools</span></div>
           </div>
         </div>
@@ -714,15 +714,15 @@
         <ol class="phone-steps reveal">
           <li><span class="n">01</span><div><b>Start the remote server on the PC</b><span>Open Settings → Remote Access, turn it on and press Start. A 6-digit pairing code appears.</span></div></li>
           <li><span class="n">02</span><div><b>Reach your PC safely</b><span>Install Tailscale on the PC and the phone. On the PC, run <code>tailscale serve</code> — or bind to your trusted local network only. Do not open a router port.</span></div></li>
-          <li><span class="n">03</span><div><b>Pair in Safari</b><span>Open the address, enter the code, name the phone. Each phone gets its own token that you can revoke at any time.</span></div></li>
-          <li><span class="n">04</span><div><b>Add to Home Screen</b><span>Tap Share → Add to Home Screen. Your PC keeps working even when the phone is away.</span></div></li>
+          <li><span class="n">03</span><div><b>Scan the QR code on the PC</b><span>Settings → Remote Access shows a QR code and the phone link. Scan it with the iPhone or Android camera, enter the pairing code, name the phone. Each phone gets its own token that you can revoke at any time.</span></div></li>
+          <li><span class="n">04</span><div><b>Install to the home screen</b><span>iPhone / iPad: Safari → Share → Add to Home Screen. Android: Chrome → ⋮ → Install app or Add to home screen. It opens full screen with its own JARVIS icon, and your PC keeps working.</span></div></li>
         </ol>
         <div class="phone-panel frame reveal">
-          <span class="p-kicker">REMOTE LINK // IPHONE</span>
-          <h3>Install it on iPhone as an app</h3>
-          <p>Open the address in Safari and tap <strong>Share → Add to Home Screen</strong>. It opens full-screen with its own JARVIS icon and title, like a native app — and it needs no App Store.</p>
+          <span class="p-kicker">REMOTE LINK // IPHONE + ANDROID</span>
+          <h3>Install it on iPhone and Android as an app</h3>
+          <p>Scan the QR code on the PC (Settings → Remote Access) or type the phone link. On iPhone and iPad use <strong>Share → Add to Home Screen</strong>; on Android use <strong>Chrome → ⋮ → Install app</strong> or Add to home screen. It opens full-screen with its own JARVIS icon and title, like a native app — with no App Store and no Play Store.</p>
           <p>Chat with JARVIS, watch background tasks, check system status, browse files and manage routines from the sofa.</p>
-          <div class="note"><span><b>Why there is no .ipa file:</b> an iOS app package must be built and signed with Apple tools on a Mac and an Apple Developer account. This is a Windows desktop app, so the real iPhone path is the installable web app. There is no App Store listing.</span></div>
+          <div class="note"><span><b>Why there is no .ipa or store app:</b> an iOS app package must be built and signed with Apple tools on a Mac and an Apple Developer account. This is a Windows desktop app, so the real iPhone and Android path is the installable web app (PWA) served by your PC. There is no App Store or Play Store listing.</span></div>
         </div>
       </div>
     </div>
@@ -754,8 +754,8 @@
           <div class="body"><p>Mostly. Point JARVIS at a local Ollama or LM Studio server and use local Whisper speech recognition and a local voice. Memory, routines, files, plugins and the reactor work with no network at all. Web research and live weather obviously need a connection.</p></div>
         </details>
         <details>
-          <summary><span class="q">Q.05</span><span>Why is there no .ipa file for iPhone?</span><span class="plus" aria-hidden="true"></span></summary>
-          <div class="body"><p>Apple requires every iPhone app package to be built and signed on a Mac with Apple's tools and an Apple Developer account. This project is a Windows desktop app, so the iPhone path is the installable web app (PWA) served by your PC — see the Phone section above.</p></div>
+          <summary><span class="q">Q.05</span><span>Is there an iPhone or Android app?</span><span class="plus" aria-hidden="true"></span></summary>
+          <div class="body"><p>Yes — the JARVIS Remote web app (PWA) served by your PC. Scan the QR code in Settings → Remote Access, pair once, then add it to the home screen: on iPhone use Safari → Share → Add to Home Screen, on Android use Chrome → ⋮ → Install app or Add to home screen. A native App Store or Play Store package would need a cloud relay and store accounts; Apple also requires a Mac to build and sign iOS apps. The phone app talks straight to your PC — see the Phone section above.</p></div>
         </details>
         <details>
           <summary><span class="q">Q.06</span><span>Is this an official Iron Man / Marvel product?</span><span class="plus" aria-hidden="true"></span></summary>
@@ -783,7 +783,7 @@
         </a>
         <a class="btn" href="https://github.com/uzairahm014/jarvis-mark-omega">View source on GitHub</a>
       </div>
-      <small>Windows 10 / 11 64-bit · v1.0.8 · Setup EXE · Updates itself</small>
+      <small>Windows 10 / 11 64-bit · v1.0.9 · Setup EXE · Updates itself</small>
     </div>
   </div>
 </main>

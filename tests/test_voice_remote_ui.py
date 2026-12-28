@@ -223,3 +223,52 @@ def test_remote_pwa_manifest_and_icon(ctx):
     assert icon.status_code == 200 and icon.content[:4] == b"\x89PNG" and len(icon.content) > 5000
     home = client.get("/")
     assert "apple-touch-icon" in home.text and "manifest.webmanifest" in home.text
+
+
+def test_remote_pwa_service_worker_and_phone_icons(ctx):
+    from io import BytesIO
+
+    from fastapi.testclient import TestClient
+    from PIL import Image
+
+    from app.remote.server import RemoteServer
+    srv = RemoteServer(ctx.services)
+    client = TestClient(srv.app)
+
+    sw = client.get("/sw.js")
+    assert sw.status_code == 200
+    assert "javascript" in sw.headers["content-type"]
+    assert "fetch" in sw.text and "caches" in sw.text and "/api/" in sw.text
+
+    manifest = client.get("/manifest.webmanifest").json()
+    assert manifest["id"] == "/" and manifest["start_url"] == "/"
+    icons = {icon["src"]: icon for icon in manifest["icons"]}
+    assert icons["/icon.png"]["sizes"] == "512x512"
+    assert icons["/icon-192.png"]["sizes"] == "192x192"
+    assert icons["/icon-maskable.png"]["purpose"] == "maskable"
+    for path, size in (("/icon.png", 512), ("/icon-192.png", 192), ("/icon-maskable.png", 512)):
+        res = client.get(path)
+        assert res.status_code == 200 and res.content[:4] == b"\x89PNG"
+        assert Image.open(BytesIO(res.content)).size == (size, size)
+
+    home = client.get("/").text
+    assert "serviceWorker" in home and "/sw.js" in home
+    assert "beforeinstallprompt" in home and "Add to Home Screen" in home and "Add to Home screen" in home
+    assert "viewport-fit=cover" in home and "/icon-192.png" in home
+
+
+def test_remote_phone_link_and_qr(ctx, monkeypatch):
+    from app.remote import server as remote_module
+
+    monkeypatch.setattr(remote_module, "lan_ip", lambda: "192.168.10.25")
+    ctx.settings.set("remote.host", "127.0.0.1", save=False)
+    try:
+        assert ctx.remote.phone_url == "http://127.0.0.1:8765"
+        assert ctx.remote.phone_ready is False
+        ctx.settings.set("remote.host", "0.0.0.0", save=False)
+        assert ctx.remote.phone_url == "http://192.168.10.25:8765"
+        assert ctx.remote.phone_ready is False  # the server itself is not running in tests
+    finally:
+        ctx.settings.set("remote.host", "127.0.0.1", save=False)
+    png = remote_module.qr_png("http://192.168.10.25:8765")
+    assert png[:4] == b"\x89PNG" and len(png) > 300
