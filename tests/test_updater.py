@@ -40,10 +40,13 @@ def test_update_script_uses_single_windows_line_breaks(tmp_path):
     assert "\r\n" in text
     lines = text.split("\r\n")
     assert lines[0] == "@echo off"
-    assert ":wait" in lines
+    # The wait uses one PowerShell process: a tasklist | find pipe hangs in a windowless cmd.exe.
+    assert any("powershell.exe" in line and "Get-Process -Name 'JARVIS-MARK-OMEGA'" in line for line in lines)
+    assert "tasklist" not in text and "find.exe" not in text and ":wait" not in lines
     assert any("robocopy.exe" in line and '"%SRC%" "%DST%"' in line for line in lines)
-    assert any("rmdir.exe" in line and '"%STAGE%"' in line for line in lines)
+    assert any(line.startswith("rd /S /Q") and '"%STAGE%"' in line for line in lines)
     assert 'start "" "%EXE%"' in lines
+    assert any(line.startswith('del "%~f0"') for line in lines)
 
     target = tmp_path / "script.cmd"
     with open(target, "w", encoding="utf-8", newline="") as handle:
@@ -85,7 +88,7 @@ def test_apply_update_starts_the_script_with_null_standard_handles(tmp_path, mon
         stage_line = [line for line in lines if line.startswith('set "STAGE=')][0]
         stage_dir = Path(stage_line[len('set "STAGE='):-1])
         assert stage_dir.name.startswith("jarvis_update_stage_")
-        assert any('"%STAGE%"' in line and "rmdir.exe" in line for line in lines)
+        assert any('"%STAGE%"' in line and line.startswith("rd /S /Q") for line in lines)
         assert any('"%SRC%"' in line and "robocopy.exe" in line for line in lines)
         script.unlink(missing_ok=True)
         shutil.rmtree(stage_dir, ignore_errors=True)

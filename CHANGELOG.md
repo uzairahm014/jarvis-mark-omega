@@ -2,6 +2,14 @@
 
 All notable changes to J.A.R.V.I.S. MARK OMEGA.
 
+## 1.0.10 — 2026-12-28
+
+### Update wait loop fix (found by the installed-update test)
+- The update script now waits for JARVIS to exit with one PowerShell `Get-Process` loop. The old
+  `tasklist | find` pipe hung forever in the windowless `cmd.exe` that the installed app starts,
+  so the app closed and the new files were never copied.
+- Test updated: the script must use the PowerShell wait and must not contain the old pipe.
+
 ## 1.0.9 — 2026-12-24
 
 ### JARVIS on iPhone and Android

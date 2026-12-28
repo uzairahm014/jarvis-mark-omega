@@ -120,7 +120,11 @@ def download_update(release: dict, progress=None) -> Path:
 def build_update_script(source: Path, app_dir: Path, exe_path: Path, stage: Path | None = None) -> str:
     """Return the text of the batch file that swaps in the update after JARVIS exits."""
     sys_dir = r"%SystemRoot%\System32"
+    powershell = r"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
     stage_dir = stage or source.parent
+    process_name = Path(EXE_NAME).stem
+    # One PowerShell process checks for the app; a tasklist | find pipe hangs in a windowless cmd.
+    wait_command = f"while (Get-Process -Name '{process_name}' -ErrorAction SilentlyContinue) {{ Start-Sleep -Milliseconds 400 }}"
     lines = [
         "@echo off",
         "setlocal",
@@ -129,15 +133,10 @@ def build_update_script(source: Path, app_dir: Path, exe_path: Path, stage: Path
         f'set "EXE={exe_path}"',
         f'set "STAGE={stage_dir}"',
         "rem Wait for the running JARVIS copy to exit before replacing its files.",
-        ":wait",
-        f'"{sys_dir}\\tasklist.exe" /FI "IMAGENAME eq {EXE_NAME}" 2>nul | "{sys_dir}\\find.exe" /I "{EXE_NAME}" >nul',
-        "if not errorlevel 1 (",
-        f'  "{sys_dir}\\ping.exe" -n 2 127.0.0.1 >nul',
-        "  goto wait",
-        ")",
+        f'"{powershell}" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command "{wait_command}"',
         f'"{sys_dir}\\robocopy.exe" "%SRC%" "%DST%" /E /IS /IT /R:20 /W:1 /NFL /NDL /NJH /NJS /NP >nul',
         'start "" "%EXE%"',
-        f'"{sys_dir}\\rmdir.exe" /S /Q "%STAGE%" >nul 2>nul',
+        'rd /S /Q "%STAGE%" >nul 2>nul',
         'del "%~f0" >nul 2>nul',
         "",
     ]
