@@ -3,15 +3,23 @@ plugins {
 }
 
 android {
-    namespace 'com.jarvis.markomega.remote'
+    namespace 'com.jarvis.markomega'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.jarvis.markomega.remote"
+        applicationId "com.jarvis.markomega"
         minSdk 26
         targetSdk 34
-        versionCode 17
-        versionName "1.0.17"
+        versionCode 18
+        versionName "1.0.18"
+    }
+
+    sourceSets {
+        main {
+            // The local hologram app (HTML/CSS/JS) lives in mobile/web and is packaged with the APK.
+            // The MediaPipe hand model is downloaded by CI into src/main/assets.
+            assets.srcDirs += ['../../web', 'src/main/assets']
+        }
     }
 
     signingConfigs {
@@ -41,13 +49,20 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+
+    packagingOptions {
+        resources {
+            excludes += ['META-INF/DEPENDENCIES', 'META-INF/LICENSE*', 'META-INF/NOTICE*']
+        }
+    }
 }
 
 dependencies {
     // Aligns the Kotlin stdlib pulled in by zxing-android-embedded (jdk7/jdk8 1.6.x) with the
-    // 1.8+ stdlib that appcompat uses; otherwise the jdk7/jdk8 classes appear twice.
+    // newer stdlib that appcompat and MediaPipe use; otherwise the jdk7/jdk8 classes appear twice.
     implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
     implementation 'androidx.appcompat:appcompat:1.7.0'
     implementation 'androidx.webkit:webkit:1.11.0'
     implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
+    implementation 'com.google.mediapipe:tasks-vision:0.10.14'
 }

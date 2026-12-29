@@ -231,6 +231,7 @@ def test_all_tools_registered(ctx):
         "start_agent_task", "research_topic", "create_routine", "list_routines", "set_reminder", "plugin_list",
         "plugin_run", "list_tasks", "control_task", "lock_screen", "stock_price", "mt5_status", "mt5_quote",
         "mt5_positions", "mt5_order", "mt5_close_all", "mt5_autotrade", "hand_gestures", "call_me",
+        "phone_control",
     }
     missing = expected - names
     assert not missing, f"missing tools: {missing}"
@@ -367,24 +368,147 @@ def test_native_mobile_projects_and_workflow_exist():
 
     root = Path(__file__).resolve().parents[1]
     checks = {
-        "mobile/android/app/src/main/java/com/jarvis/markomega/remote/MainActivity.java": [
-            "class MainActivity", "ScanContract", "loadUrl(url)", "KEY_URL"],
-        "mobile/android/app/src/main/AndroidManifest.xml": ["android.permission.INTERNET", "android.permission.CAMERA", "usesCleartextTraffic"],
-        "mobile/android/app/build.gradle": ["com.journeyapps:zxing-android-embedded", "JARVIS_ANDROID_KEYSTORE", 'versionName "1.0.17"'],
+        # The local app bundled in every native shell: boot screen, hologram, voice, gestures, brain.
+        "mobile/web/index.html": ['id="boot"', 'id="holo"', "holo.js", "brain.js", 'id="pair"', 'id="pScan"'],
+        "mobile/web/holo.js": ["window.jarvisNative", "function ncall", "postMessage", "requestAnimationFrame"],
+        "mobile/web/brain.js": ["source: 'phone'", "/api/phone/poll", "/api/phone/ack", "text.pollinations.ai",
+                                "WAKE_RE", "open_palm", "thumb_up", "/api/pair", "function boot"],
+        "mobile/android/app/src/main/java/com/jarvis/markomega/MainActivity.java": [
+            "class MainActivity", "ScanContract", "file:///android_asset/index.html", "new Bridge("],
+        "mobile/android/app/src/main/java/com/jarvis/markomega/Bridge.java": ["SpeechRecognizer", "TextToSpeech", "onQrResult"],
+        "mobile/android/app/src/main/java/com/jarvis/markomega/HandGestures.java": [
+            "com.google.mediapipe.tasks", "HandLandmarker", "res.landmarks()", "thumb_up", "hand_landmarker.task"],
+        "mobile/android/app/src/main/AndroidManifest.xml": ["android.permission.INTERNET", "android.permission.CAMERA",
+                                                            "android.permission.RECORD_AUDIO", "usesCleartextTraffic"],
+        "mobile/android/app/build.gradle": ["com.google.mediapipe:tasks-vision", "com.journeyapps:zxing-android-embedded",
+                                           "JARVIS_ANDROID_KEYSTORE", 'versionName "1.0.18"', "versionCode 18"],
         "mobile/android/settings.gradle": ["include ':app'"],
-        "mobile/ios/project.yml": ["JarvisRemote", "CODE_SIGNING_ALLOWED: NO", "NSAllowsLocalNetworking", 'MARKETING_VERSION: "1.0.17"'],
-        "mobile/ios/JarvisRemote/RootView.swift": ["WKWebView", "pc_url", "CONNECT"],
-        "mobile/ios/JarvisRemote/JarvisRemoteApp.swift": ["@main", "RootView()"],
-        "mobile/scripts/make_icons.py": ["def android", "def ios", "AppIcon.appiconset"],
-        ".github/workflows/mobile.yml": ["macos-15", "assembleRelease", "xcodegen generate",
-                                         "JARVIS-Remote-Android.apk", "JARVIS-Remote-iOS-unsigned.ipa",
-                                         "ANDROID_KEYSTORE_BASE64", "apksigner"],
+        "mobile/ios/project.yml": ["JarvisRemote", "CODE_SIGNING_ALLOWED: NO", "NSAllowsLocalNetworking",
+                                   'MARKETING_VERSION: "1.0.18"', "../web", "../apple/Jarvis"],
+        "mobile/macos/project.yml": ["JarvisMac", "com.jarvis.markomega.mac", 'MARKETING_VERSION: "1.0.18"',
+                                     "../web", "../apple/Jarvis"],
+        "mobile/apple/Jarvis/JarvisApp.swift": ["@main", "JarvisRootView()"],
+        "mobile/apple/Jarvis/RootView.swift": ["WKWebView", 'subdirectory: "web"', "JarvisBridge"],
+        "mobile/apple/Jarvis/JarvisSpeech.swift": ["SFSpeechRecognizer", "AVSpeechSynthesizer"],
+        "mobile/apple/Jarvis/JarvisBridge.swift": ["scanQr", "gestures", "openUrl", "func onVolume"],
+        "mobile/apple/Jarvis/JarvisCamera.swift": ["VNDetectHumanHandPoseRequest", "VNDetectBarcodesRequest", "thumb_up"],
+        "mobile/scripts/make_icons.py": ["def android", "def ios", "def macos", "AppIcon.appiconset"],
+        ".github/workflows/mobile.yml": ["macos-15-intel", "assembleRelease", "xcodegen generate", "JarvisMac",
+                                         "JARVIS-Android.apk", "JARVIS-iOS-unsigned.ipa", "JARVIS-macOS-unsigned.zip",
+                                         "hand_landmarker.task", "ANDROID_KEYSTORE_BASE64", "apksigner"],
     }
     for rel, markers in checks.items():
         text = (root / rel).read_text(encoding="utf-8")
         for marker in markers:
             assert marker in text, f"{marker} missing from {rel}"
     assert (root / "mobile/README.md").exists()
+
+
+def test_free_ai_provider_needs_no_key(monkeypatch):
+    import httpx
+    import pytest
+    from app.ai.providers import ChatMessage, FreeAIProvider, ProviderError
+
+    provider = FreeAIProvider("free", {"label": "Free AI (no key)", "base_url": "https://text.pollinations.ai",
+                                        "model": "openai", "needs_key": False})
+    seen = {}
+
+    class Reply:
+        def __init__(self, status=200, text="Systems online, sir.", headers=None):
+            self.status_code = status
+            self.text = text
+            self.headers = headers or {}
+
+    class Client:
+        reply = Reply()
+
+        def __init__(self, *a, **k):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def get(self, url, params=None, headers=None):
+            seen["url"] = url
+            seen["params"] = params
+            return Client.reply
+
+    monkeypatch.setattr(httpx, "Client", Client)
+    res = provider.complete("openai", [ChatMessage("system", "You are JARVIS."), ChatMessage("user", "Are you online?")])
+    assert res.content == "Systems online, sir." and res.provider == "free"
+    assert seen["url"].endswith("text.pollinations.ai/User%3A%20Are%20you%20online%3F")
+    assert seen["params"] == {"model": "openai", "system": "You are JARVIS."}
+
+    Client.reply = Reply(429, "Too many requests. Please wait 42 seconds", {"Retry-After": "42"})
+    with pytest.raises(ProviderError) as info:
+        provider.complete("openai", [ChatMessage("user", "hi")])
+    assert info.value.retryable and "42 seconds" in str(info.value)
+
+    Client.reply = Reply(200, "<html><body>Just a moment...</body></html>")
+    with pytest.raises(ProviderError):
+        provider.complete("openai", [ChatMessage("user", "hi")])
+
+
+def test_free_ai_provider_is_configured(ctx):
+    cfg = ctx.settings.get("ai.providers.free")
+    assert cfg and cfg["kind"] == "free" and cfg["needs_key"] is False and cfg["enabled"] is True
+    assert "free" in ctx.settings.get("ai.fallback_order")
+    router = ctx.router
+    provider = router.provider("free")
+    assert provider.kind == "free"
+
+
+def test_phone_chat_source_poll_push_and_ack(ctx):
+    from fastapi.testclient import TestClient
+
+    server = ctx.remote
+    client = TestClient(server.app)
+    token = client.post("/api/pair", json={"code": server.pairing_code, "name": "Pixel"}).json()["token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # The native app loads from local files, so cross-origin requests must be allowed.
+    pre = client.options("/api/chat", headers={"Origin": "null", "Access-Control-Request-Method": "POST",
+                                                "Access-Control-Request-Headers": "authorization,content-type"})
+    assert pre.status_code == 200 and pre.headers.get("access-control-allow-origin") == "*"
+
+    fake = FakeRouter()
+    ctx.assistant.router = fake
+    fake.queue(text_response("At your service, sir."))
+    reply = client.post("/api/chat", headers=headers, json={"text": "Hello", "source": "phone"})
+    assert reply.status_code == 200 and reply.json()["reply"] == "At your service, sir."
+    # The main answer call (not the title call) tells the model the user is on the phone.
+    systems = ["\n".join(m.text() for m in c["messages"] if m.role == "system") for c in fake.calls]
+    assert any("talking to you through: phone" in s and "spoken-friendly" in s for s in systems)
+
+    # A fresh poll (after=-1) returns only a cursor, so old commands never replay.
+    first = client.get("/api/phone/poll", params={"after": -1}, headers=headers).json()
+    assert first["commands"] == [] and isinstance(first["cursor"], int)
+    cursor = first["cursor"]
+
+    # The assistant tool queues real phone actions; the phone polls and acknowledges them.
+    res = ctx.registry.execute("phone_control", {"action": "say", "value": "Dinner is ready, sir."})
+    assert res["ok"] is True and "Pixel" in res["message"]
+    assert ctx.registry.execute("phone_control", {"action": "timer", "value": "90"})["ok"] is True
+    assert ctx.registry.execute("phone_control", {"action": "flashlight", "on": True})["ok"] is True
+    assert ctx.registry.execute("phone_control", {"action": "explode", "value": "x"})["ok"] is False
+
+    polled = client.get("/api/phone/poll", params={"after": cursor}, headers=headers).json()
+    cmds = [c["cmd"] for c in polled["commands"]]
+    assert cmds == ["say", "timer", "flashlight"]
+    assert polled["commands"][0]["args"] == {"text": "Dinner is ready, sir."}
+    assert polled["commands"][1]["args"] == {"seconds": 90}
+    assert polled["commands"][2]["args"] == {"on": True}
+    assert polled["cursor"] == polled["commands"][-1]["id"]
+    again = client.get("/api/phone/poll", params={"after": polled["cursor"]}, headers=headers).json()
+    assert again["commands"] == []
+    ack = client.post("/api/phone/ack", headers=headers, json={"id": polled["cursor"], "ok": True, "result": "flashed"})
+    assert ack.status_code == 200 and ack.json() == {"ok": True}
+    logs = ctx.db.query("SELECT * FROM remote_log")
+    assert any(entry["action"] == "phone-ack" for entry in logs)
+    assert client.get("/api/phone/poll").status_code == 401
 
 
 def test_remote_phone_link_and_qr(ctx, monkeypatch):

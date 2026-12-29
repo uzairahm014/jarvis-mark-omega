@@ -74,6 +74,7 @@ class JarvisContext:
         self.assistant = Assistant(self.settings, self.db, self.router, self.registry, self.memory, self.voice)
         self.services["assistant"] = self.assistant
         self.remote = RemoteServer(self.services)
+        self.services["remote"] = self.remote
         if self.voice is not None:
             self.voice.on_text = lambda text, source: self.assistant.submit(text, source="voice")
 

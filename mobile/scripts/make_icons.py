@@ -1,6 +1,6 @@
-"""Make the launcher icons for the native JARVIS Remote apps (needs Pillow).
+"""Make the launcher icons for the native JARVIS apps (needs Pillow).
 
-Usage: python mobile/scripts/make_icons.py android|ios
+Usage: python mobile/scripts/make_icons.py android|ios|macos
 The art matches the phone-app icon drawn by app/remote/server.py::_make_icon.
 """
 from __future__ import annotations
@@ -18,11 +18,11 @@ ROOT = Path(__file__).resolve().parents[1]
 def make_icon(size: int) -> Image.Image:
     c = size / 2.0
     scale = size / 512.0
-    img = Image.new("RGB", (size, size), (3, 7, 12))
+    img = Image.new("RGB", (size, size), (2, 10, 26))
     glow = Image.new("RGB", (size, size), (0, 0, 0))
     gd = ImageDraw.Draw(glow)
     r = 130 * scale
-    gd.ellipse((c - r, c - r, c + r, c + r), fill=(0, 150, 200))
+    gd.ellipse((c - r, c - r, c + r, c + r), fill=(0, 120, 220))
     glow = glow.filter(ImageFilter.GaussianBlur(max(1, 46 * scale)))
     img = Image.blend(img, glow, 0.6)
     d = ImageDraw.Draw(img)
@@ -63,11 +63,34 @@ def ios() -> None:
     print("iOS icons written to", folder)
 
 
+def macos() -> None:
+    folder = ROOT / "macos" / "JarvisMac" / "Assets.xcassets" / "AppIcon.appiconset"
+    folder.mkdir(parents=True, exist_ok=True)
+    images = []
+    for size in (16, 32, 128, 256, 512):
+        for scale in (1, 2):
+            px = size * scale
+            name = f"icon-{px}.png"
+            out = folder / name
+            if not out.exists():
+                make_icon(px).save(out, format="PNG")
+            images.append({"idiom": "mac", "size": f"{size}x{size}", "scale": f"{scale}x", "filename": name})
+    (folder / "Contents.json").write_text(json.dumps({
+        "images": images,
+        "info": {"author": "xcode", "version": 1},
+    }, indent=2), encoding="utf-8")
+    (folder.parent / "Contents.json").write_text(
+        json.dumps({"info": {"author": "xcode", "version": 1}}, indent=2), encoding="utf-8")
+    print("macOS icons written to", folder)
+
+
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else ""
     if which == "android":
         android()
     elif which == "ios":
         ios()
+    elif which == "macos":
+        macos()
     else:
-        raise SystemExit("usage: make_icons.py android|ios")
+        raise SystemExit("usage: make_icons.py android|ios|macos")

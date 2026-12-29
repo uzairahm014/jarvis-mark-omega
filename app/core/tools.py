@@ -236,6 +236,10 @@ class ToolRegistry:
         self.add("call_me", "Call your phone and speak a message (needs Twilio call alerts set up in config.json and secrets.json).",
                  _obj({"message": {"type": "string"}}, ["message"]),
                  lambda message: phone_call.place_call(settings, message, perms), "system")
+        self.add("phone_control", "Control the paired JARVIS phone app (Android / iPhone): make the phone speak text, show a notification, vibrate, open a web address or an app on the phone, open a call or a message, switch the torch, or set a timer. action: say|notify|vibrate|open_url|open_app|dial|sms|flashlight|timer. value: text, URL, app name, phone number or timer seconds. body: message text for sms. on: true/false for flashlight. kind: soft|double|success for vibrate.",
+                 _obj({"action": {"type": "string"}, "value": {"type": "string"}, "body": {"type": "string"},
+                       "on": {"type": "boolean"}, "kind": {"type": "string"}}, ["action"]),
+                 lambda action, value="", body="", on=True, kind="double": self._phone_control(action, value, body, on, kind), "system")
 
         # ---------- memory ----------
         self.add("memory_save", "Save a durable fact, preference, project detail or instruction about the user.",
@@ -374,6 +378,46 @@ class ToolRegistry:
             self.perms.check("webcam", "Read a hand gesture from the webcam", "")
             return ctl.scan()
         return {"ok": False, "message": "action must be start, stop, status or scan."}
+
+    def _phone_control(self, action: str, value: str = "", body: str = "", on: bool = True, kind: str = "double") -> dict[str, Any]:
+        remote = self.services.get("remote")
+        if remote is None:
+            return {"ok": False, "message": "Remote service unavailable."}
+        act = str(action or "").strip().lower()
+        text = str(value or "").strip()
+        if act in ("say", "notify") and not text:
+            return {"ok": False, "message": f"Give the text for phone action '{act}'."}
+        if act == "say":
+            return remote.push_phone_command("say", text=text[:500])
+        if act == "notify":
+            return remote.push_phone_command("notify", text=text[:300])
+        if act == "vibrate":
+            return remote.push_phone_command("vibrate", kind=str(kind or "double")[:20])
+        if act == "open_url":
+            if not text:
+                return {"ok": False, "message": "Give the web address to open on the phone."}
+            return remote.push_phone_command("open_url", url=text[:500])
+        if act == "open_app":
+            if not text:
+                return {"ok": False, "message": "Give the app name to open on the phone."}
+            return remote.push_phone_command("open_app", name=text[:120])
+        if act == "dial":
+            if not text:
+                return {"ok": False, "message": "Give the phone number to call."}
+            return remote.push_phone_command("dial", number=text[:40])
+        if act == "sms":
+            if not text:
+                return {"ok": False, "message": "Give the phone number to message."}
+            return remote.push_phone_command("sms", number=text[:40], body=str(body or "")[:500])
+        if act == "flashlight":
+            return remote.push_phone_command("flashlight", on=bool(on))
+        if act == "timer":
+            try:
+                seconds = max(1, int(float(text or 60)))
+            except Exception:
+                return {"ok": False, "message": "Give the timer length in seconds."}
+            return remote.push_phone_command("timer", seconds=seconds)
+        return {"ok": False, "message": "action must be one of: say, notify, vibrate, open_url, open_app, dial, sms, flashlight, timer."}
 
     def _memory_save(self, content: str, category: str = "general", importance: int = 3) -> dict[str, Any]:
         memory = self.services["memory"]

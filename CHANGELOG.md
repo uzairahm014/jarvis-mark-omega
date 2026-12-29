@@ -2,6 +2,38 @@
 
 All notable changes to J.A.R.V.I.S. MARK OMEGA.
 
+## 1.0.18 — 2026-12-29
+
+### Native phone apps (on-device voice, hologram and hand gestures), Mac app, free AI
+- **Native Android, iPhone/iPad and Mac apps.** The UI is no longer loaded from the PC. One local
+  page (`mobile/web`) is bundled in every shell: loading screen, then one full-screen blue
+  hologram (reactor ticks, gyro rings, plasma core, particles, listen/speak halo) with no other
+  buttons visible. All controls work by voice or hand gesture.
+- **On-device voice.** Android: `SpeechRecognizer` + `TextToSpeech` (British male voice preferred).
+  Apple (shared `mobile/apple/Jarvis`): `SFSpeechRecognizer` + `AVSpeechSynthesizer` (en-GB
+  enhanced voice preferred). Wake word "Jarvis", barge-in by pinch, touch, tap to talk.
+- **On-device hand gestures (no PC needed).** Android: CameraX-free Camera1 + MediaPipe Hand
+  Landmarker (model downloaded in CI, works offline). Apple: front camera + Vision
+  `VNDetectHumanHandPoseRequest`. Gestures: open palm = wake/listen, pinch = silence,
+  fist = mute microphone, point = steer the hologram, swipe = spin, thumbs up/down.
+- **Free AI connector, no key.** New provider `free` (Pollinations text GET endpoint,
+  `https://text.pollinations.ai`) and the same endpoint as the standalone phone fallback when no PC
+  is paired. Public free tier: about one answer every 45 seconds per network; a 402/429 answer
+  tells the user to wait. General chat only (no tool calling). Used last in `ai.fallback_order`.
+- **Phone ↔ PC control both ways.** Phone: JARVIS app with `source: "phone"` (short spoken
+  replies), QR/code pairing, PC task-done announcements, and new `phone_control` tool (PC asks the
+  phone to say text, notify, vibrate, open a URL or app, dial, compose an SMS, switch the torch,
+  set a timer) through a real command queue (`GET /api/phone/poll`, `POST /api/phone/ack`); the
+  next `GET /api/status` shows the app's paired phone as online. Server now sends CORS headers so
+  the local app pages can call it directly with a bearer token. Local PCM playback (AVAudioPlayer /
+  AudioTrack) removed; audio is now only speech engines.
+- **macOS build** (`mobile/macos`, SwiftUI + WKWebView, macOS 13+, ad-hoc signed zip
+  `JARVIS-macOS-unsigned.zip`). Release assets: `JARVIS-Android.apk`, `JARVIS-iOS-unsigned.ipa`,
+  `JARVIS-macOS-unsigned.zip` and the Windows Setup/ZIP.
+- Limit: the iOS IPA is unsigned (needs AltStore/Sideloadly or an Apple Developer account); the
+  Mac zip is ad-hoc signed (right-click → Open the first time); the Android APK is signed with the
+  repository keystore. The apps were compiled in CI but not tried on a physical phone or Mac here.
+
 ## 1.0.17 — 2026-12-28
 
 ### Same features, iOS build fixed (runner capacity)

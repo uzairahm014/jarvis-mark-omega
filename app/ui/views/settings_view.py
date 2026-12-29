@@ -606,7 +606,7 @@ class SettingsView(QWidget):
         code_row.addWidget(new_btn)
         code_row.addStretch(1)
         pair_form.addRow(code_row)
-        pair_note = QLabel("On your iPhone (Safari) or Android phone (Chrome), scan the QR code below or open the phone link, enter this 6-digit code within 10 minutes and name the device. Codes work once.")
+        pair_note = QLabel("In the JARVIS app (Android, iPhone or Mac) say \"pair my PC\" or open Pairing, then scan the QR code below or type the phone link and this 6-digit code within 10 minutes. Codes work once. The phone browser (Safari / Chrome) can also open the link directly.")
         pair_note.setWordWrap(True)
         pair_note.setObjectName("Dim")
         pair_form.addRow(pair_note)
@@ -617,7 +617,7 @@ class SettingsView(QWidget):
         self.phone_qr.setFixedSize(208, 208)
         self.phone_qr.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.phone_qr.setStyleSheet("background:#03070c; border:1px solid rgba(0,212,255,.25);")
-        self.phone_qr.setToolTip("Scan this code with the camera on your iPhone or Android phone to open the JARVIS phone app.")
+        self.phone_qr.setToolTip("Scan this code in the JARVIS app (say: pair my PC) or with the phone camera to open the phone page.")
         self.remote_phone_url = QLabel("")
         self.remote_phone_url.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.remote_phone_url.setStyleSheet("color:#8fe9ff; font-size: 15px; font-weight: 600;")
@@ -708,8 +708,8 @@ class SettingsView(QWidget):
             else:
                 self.phone_qr.clear()
             self.remote_phone_hint.setText(
-                "Scan this code with the phone camera (same Wi-Fi or the same Tailscale network). Then enter the pairing code. "
-                "iPhone / iPad: Safari → Share → Add to Home Screen. Android: Chrome → ⋮ → Install app or Add to home screen.")
+                "In the JARVIS app say \"pair my PC\", then scan this QR code or type this link and the 6-digit code (same Wi-Fi or Tailscale network). "
+                "The native apps run their own voice, hologram and gestures on the phone. No app installed yet? Download it from the release page.")
         elif remote.running:
             self.remote_phone_url.setText(remote.url + "  (this PC only)")
             self.phone_qr.clear()

@@ -1,5 +1,6 @@
 from .anthropic import AnthropicProvider
 from .base import BaseProvider, ChatMessage, ProviderError, ProviderResponse, ToolCall
+from .free import FreeAIProvider
 from .gemini import GeminiProvider
 from .openai_compat import OpenAICompatProvider
 
@@ -10,8 +11,10 @@ def build_provider(name: str, config: dict, api_key: str = "", timeout: float = 
         return AnthropicProvider(name, config, api_key, timeout)
     if kind == "gemini":
         return GeminiProvider(name, config, api_key, timeout)
+    if kind == "free":
+        return FreeAIProvider(name, config, api_key, timeout)
     return OpenAICompatProvider(name, config, api_key, timeout)
 
 
 __all__ = ["BaseProvider", "ChatMessage", "ProviderError", "ProviderResponse", "ToolCall",
-           "AnthropicProvider", "GeminiProvider", "OpenAICompatProvider", "build_provider"]
+           "AnthropicProvider", "FreeAIProvider", "GeminiProvider", "OpenAICompatProvider", "build_provider"]

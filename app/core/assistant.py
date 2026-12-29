@@ -96,7 +96,8 @@ class Assistant:
             except Exception:
                 memories = []
         context = f"The user is talking to you through: {source}. " + (
-            "Keep replies short and spoken-friendly." if source == "voice" else "The user can read longer answers.")
+            "Keep replies short and spoken-friendly." if source in ("voice", "phone") else "The user can read longer answers."
+        )
         try:
             status = self.router.status()
             if status.get("active"):

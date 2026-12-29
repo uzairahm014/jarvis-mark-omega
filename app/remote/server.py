@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel
 
@@ -125,6 +126,7 @@ class PairRequest(BaseModel):
 
 class ChatRequest(BaseModel):
     text: str
+    source: str = "remote"
 
 
 class ControlRequest(BaseModel):
@@ -159,6 +161,39 @@ class RemoteServer:
         self.app = self._build_app()
         self.running = False
         self.error = ""
+        # Commands from the PC to the paired phone app (the phone polls /api/phone/poll).
+        self.phone_queue: list[dict[str, Any]] = []
+        self._phone_seq = 0
+        self._phone_lock = threading.Lock()
+
+    PHONE_ONLINE_SECONDS = 20
+    PHONE_COMMANDS = ("say", "notify", "vibrate", "open_url", "open_app", "dial", "sms", "flashlight", "timer")
+
+    def push_phone_command(self, cmd: str, **args: Any) -> dict[str, Any]:
+        """Queue a real action for the paired phone app (speak, notify, open, call, torch...)."""
+        cmd = str(cmd or "").strip().lower()
+        if cmd not in self.PHONE_COMMANDS:
+            return {"ok": False, "message": "Unknown phone command '" + cmd + "'. Use: " + ", ".join(self.PHONE_COMMANDS) + "."}
+        with self._phone_lock:
+            self._phone_seq += 1
+            item = {"id": self._phone_seq, "cmd": cmd, "args": dict(args), "created_at": time.time()}
+            self.phone_queue.append(item)
+            cutoff = time.time() - 600
+            self.phone_queue = [i for i in self.phone_queue if i["created_at"] >= cutoff][-50:]
+        device = self.phone_device()
+        if not device:
+            return {"ok": False, "message": "No phone app is connected right now. Open the JARVIS app on the phone (it polls while linked) and try again.", "id": item["id"]}
+        return {"ok": True, "message": "Sent to " + str(device.get("name") or "the phone") + ": " + cmd.replace("_", " ") + ".", "id": item["id"]}
+
+    def phone_device(self) -> dict[str, Any] | None:
+        """The paired phone that checked in within the last few seconds, if any."""
+        try:
+            row = self.db.query_one("SELECT id, name, last_seen FROM remote_devices ORDER BY last_seen DESC LIMIT 1")
+        except Exception:
+            return None
+        if row and row.get("last_seen") and (time.time() - float(row["last_seen"])) <= self.PHONE_ONLINE_SECONDS:
+            return row
+        return None
 
     # -- helpers -----------------------------------------------------
     def rotate_pairing_code(self) -> str:
@@ -207,6 +242,14 @@ class RemoteServer:
     # -- app ---------------------------------------------------------
     def _build_app(self) -> FastAPI:
         app = FastAPI(title="JARVIS MARK OMEGA Remote", docs_url=None, redoc_url=None)
+        # The native apps run from local files (file://) and call this server directly with a
+        # bearer token, so cross-origin requests are allowed. No cookies are used.
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=["*"],
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
         services = self.services
 
         def png(payload: bytes) -> Response:
@@ -307,8 +350,9 @@ class RemoteServer:
             text = body.text.strip()
             if not text:
                 raise HTTPException(status_code=400, detail="Empty message")
+            source = body.source if body.source in ("phone", "remote") else "remote"
             self._log(device["name"], "chat", text[:120])
-            reply = assistant.chat_sync(text, source="remote")
+            reply = assistant.chat_sync(text, source=source)
             return {"reply": reply, "conversation_id": assistant.conversation_id}
 
         @app.get("/api/history")
@@ -389,6 +433,24 @@ class RemoteServer:
             else:
                 raise HTTPException(status_code=400, detail="Unknown control action.")
             return {"ok": bool(result.get("ok")), "message": str(result.get("message", ""))[:300]}
+
+        @app.get("/api/phone/poll")
+        def phone_poll(after: int = 0, device=Depends(self._auth)):
+            """Commands from the PC for the phone app. after=-1 starts a fresh cursor (no old commands)."""
+            with self._phone_lock:
+                if after < 0:
+                    return {"commands": [], "cursor": self._phone_seq, "now": time.time()}
+                items = [dict(item) for item in self.phone_queue if item["id"] > after]
+                cursor = items[-1]["id"] if items else max(after, self._phone_seq)
+            return {"commands": items, "cursor": cursor, "now": time.time()}
+
+        @app.post("/api/phone/ack")
+        def phone_ack(body: dict, device=Depends(self._auth)):
+            cmd_id = body.get("id")
+            ok = bool(body.get("ok", False))
+            result = str(body.get("result", ""))[:200]
+            self._log(device["name"], "phone-ack", f"{cmd_id} {'ok' if ok else 'failed'} {result}".strip())
+            return {"ok": True}
 
         @app.post("/api/device/unpair")
         def unpair(device=Depends(self._auth)):

@@ -1,9 +1,10 @@
 <resources>
     <style name="Theme.Jarvis" parent="Theme.AppCompat.NoActionBar">
-        <item name="android:windowBackground">#03070C</item>
-        <item name="android:statusBarColor">#03070C</item>
-        <item name="android:navigationBarColor">#03070C</item>
+        <item name="android:windowBackground">#020A1A</item>
+        <item name="android:statusBarColor">#020A1A</item>
+        <item name="android:navigationBarColor">#020A1A</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="colorAccent">#00D4FF</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:colorAccent">#38D9FF</item>
     </style>
 </resources>

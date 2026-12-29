@@ -1,7 +1,7 @@
 # J.A.R.V.I.S. MARK OMEGA — Development Status
 
-Last updated: 2026-12-28
-Version: 1.0.17
+Last updated: 2026-12-29
+Version: 1.0.18
 Platform: Windows 11 (developed and verified on the target PC: Ryzen 9 9950X3D, RTX 5070 Ti, 32 GB RAM)
 
 ## 1. Current project state
@@ -22,7 +22,9 @@ say so in the UI and in logs.
   the mini overlay, the compact window and the boot sequence were captured and reviewed. The setup
   wizard was rendered page by page (widget grab) and reviewed after the HUD restyle.
 - Setup wizard verified headlessly through all six pages to FINISH.
-- Automated test suite: **91 tests, all passing** (see section 5).
+- Automated test suite: **94 tests, all passing** (see section 5).
+- Native apps for Android, iPhone/iPad and Mac (v1.0.18): standalone on-device voice, hologram,
+  hand gestures and free no-key AI; compiled in CI, not yet tried on a physical phone or Mac.
 
 Data folder: `%USERPROFILE%\.jarvis_mark_omega` (config.json, secrets.json, jarvis.db, screenshots,
 tts cache, faces, models, tasks, reports).
@@ -35,8 +37,10 @@ tts cache, faces, models, tasks, reports).
 - SQLite database (14 tables incl. conversations, memories, tasks, routines, audit_log, usage,
   faces, plugins, remote_devices/remote_log, action_history, reminders).
 - AI providers: OpenAI, OpenRouter, Groq, DeepSeek, Ollama, LM Studio, llama.cpp (OpenAI-compatible
-  adapter), Anthropic (Messages API), Google Gemini. Streaming, tool calling, health checks, model
-  listing, role routing, automatic fallback, usage/token tracking.
+  adapter), Anthropic (Messages API), Google Gemini, and Free AI (no key; public Pollinations text
+  endpoint, about one answer every 45 s per network, chat only, last in the fallback order).
+  Streaming, tool calling, health checks, model listing, role routing, automatic fallback,
+  usage/token tracking.
 - Assistant: system prompt with date, live model info and relevant memories; tool loop with
   iteration limit; plain streaming mode; auto titles; regenerate; stop; persistent conversations.
 
@@ -51,7 +55,7 @@ tts cache, faces, models, tasks, reports).
 ### Phase 3 — Computer control: complete
 - Applications: Start Menu scan, fuzzy match, launch by name/path/URL/executable/shell, close with
   approval, focus window, list windows/processes.
-- 55 registered tools (list in section 3).
+- 65 registered tools (list in section 3).
 - Files, documents, terminal, browser, system volume/media/brightness/notifications/startup/lock.
 - Permission gate on every sensitive operation; confirmation dialog; audit log; action history.
 - Result verification: tools check their own outcomes (file exists, window focused, process exited,
@@ -114,9 +118,26 @@ tts cache, faces, models, tasks, reports).
 - UI pages: Tasks, Memory, Routines, Plugins, Vision, Earth, Settings.
 
 ### Phase 7 — Remote access: complete
-- FastAPI server with mobile page, pairing, hashed tokens, expiry, logging, chat, status, tasks
-  control, routines, home-folder file listing, notifications, unpair.
+- FastAPI server with mobile page, pairing, hashed tokens, expiry, logging, chat (`source` phone/remote),
+  status, tasks control, routines, home-folder file listing, notifications, unpair, CORS for the
+  local app pages, and a phone command queue (`/api/phone/poll`, `/api/phone/ack`).
+- `phone_control` tool: PC asks the paired phone app to say, notify, vibrate, open a URL or app,
+  dial, compose an SMS, switch the torch or set a timer.
 - Settings tab with bind options, port, pairing code, device list, revoke, logs.
+
+### Phase 7b — Native Android, iOS and macOS apps (v1.0.18): complete (built in CI)
+- One local page (`mobile/web`) bundled in every shell: loading screen, full-screen blue hologram,
+  wake-word voice, voice commands, gesture overlay, pairing overlay, PC poll + phone command poll,
+  free AI fallback, typing fallback.
+- Android (`mobile/android`, Java + WebView): `Bridge.java` (SpeechRecognizer, TextToSpeech,
+  haptics, torch, battery, apps, calls, SMS composer, shortcuts, zxing ScanContract QR), 
+  `HandGestures.java` (Camera1 + MediaPipe Hand Landmarker, on-device model).
+- Apple (`mobile/apple/Jarvis`, shared by `mobile/ios` and `mobile/macos`): `JarvisSpeech.swift`
+  (SFSpeechRecognizer + AVSpeechSynthesizer), `JarvisCamera.swift` (Vision hand pose + barcode QR),
+  `JarvisBridge.swift` (apps, URLs, calls/SMS/shortcuts on iOS, volume/battery/apps on macOS),
+  `RootView.swift` (WKWebView from the bundle).
+- CI (`mobile.yml`): signed `JARVIS-Android.apk`, `JARVIS-iOS-unsigned.ipa`,
+  `JARVIS-macOS-unsigned.zip` attached to the release; hand model downloaded in the job.
 
 ### Phase 8 — Polish and delivery: complete
 - Setup wizard (6 pages) with live provider test and system test.
@@ -126,7 +147,7 @@ tts cache, faces, models, tasks, reports).
   `installer/JARVIS-MARK-OMEGA-Setup.iss`.
 - Docs: README, SECURITY, CHANGELOG, troubleshooting, plugin SDK, attribution, routines example.
 
-## 3. Tool inventory (55)
+## 3. Tool inventory (65)
 
 apps: open_app, close_app, focus_window, list_windows, list_installed_apps, list_running_apps
 web: open_url, web_search, read_webpage, download_file, browser_tab
@@ -140,6 +161,7 @@ vision: look_at_screen, look_through_webcam, camera_control
 agent/research: start_agent_task, research_topic, list_tasks, control_task
 automation: create_routine, list_routines, set_reminder
 plugins: plugin_list, plugin_run
+phone: phone_control
 
 ## 4. Missing, partial or limited (honest list)
 
@@ -156,12 +178,13 @@ plugins: plugin_list, plugin_run
 | Face activation rules | Partial | Known faces raise a recognition event and activity note; there is no rule editor for per-person activation actions. |
 | Cloud speech: other STT vendors | Not implemented | Groq and OpenAI Whisper only (OpenAI-compatible). |
 | Remote: TLS | Not built in | Use Tailscale Serve or a private tailnet. |
-| Remote: phone app | Working | Installable web app (PWA) for iPhone, iPad and Android served by the PC: hologram HUD v3 (gauge ring, radar sweep, wire globe) with touch gestures (drag to turn, pinch to zoom, swipe tabs, double-tap scan), telemetry, PC control pad (lock, volume, media, open app), chat, tasks, task-done alert with tone. Install button + Add to Home Screen help. No native .ipa/.apk. |
+| Native apps (Android, iOS, macOS) | Working (built in CI) | Standalone local page in each shell: loading screen, one blue hologram, wake-word voice, voice commands, camera hand gestures (MediaPipe on Android, Vision on Apple), touch controls, free AI fallback, PC pairing with QR. Built by `.github/workflows/mobile.yml`; signed APK with the repository keystore, unsigned IPA, ad-hoc signed Mac zip. Not run on a physical phone or Mac here. |
+| Free AI (no key) | Working, rate-limited | Provider `free` (PC) and the same GET endpoint on the phone fallback (`text.pollinations.ai`). About one answer every 45 s per network; 402/429 shows a wait message. General chat only, no tool calls, no vision. |
 | Trading (MetaTrader 5) | Working (needs MT5 terminal) | `mt5_status` / `mt5_quote` / `mt5_positions` / `mt5_order` / `mt5_close_all` / `mt5_autotrade`. Off by default (`trading.enabled`), live accounts need `trading.allow_live`, terminal algo switch must be on, SL + TP required, volume capped, permissions ask first. Auto-trader: EMA 9/21 cross on closed M5 bars, one position at a time, spread filter. Logic tested with a fake MT5 module; the real MetaTrader5 package is bundled and reports a clear error when no terminal is running. Not tested against a live/demo terminal. |
-| Native mobile apps (Android APK, iOS IPA) | Built in CI | `.github/workflows/mobile.yml`: Android Java + WebView app (signed APK from repository secrets, QR scan, saved PC link) and iOS SwiftUI + WKWebView app (XcodeGen + xcodebuild on a macOS runner, unsigned IPA). Build results are checked in the workflow log; the APK and IPA were not installed on a physical phone here. |
+| Phone hardware paths in the apps | Untested on hardware | Speech recognition, TTS, hand tracking, torch, haptics, calls/SMS and camera QR scan use real platform APIs, but this project has no phone to run them on: only compile checks in CI and unit tests of the shared logic. |
 | Hand gesture mouse (webcam) | Working (OpenCV) | `hand_gestures` start/stop/status/scan: point to move the cursor, close the hand to click. Detection tested on synthetic hand frames; not tested with a physical hand in front of a camera. |
 | Phone call on task done | Optional (Twilio) | Off until Twilio Account SID, Auth Token, From and To are set. Call request, TwiML text, permission and the task-finished hook are tested with a mocked HTTP reply; no real call was placed. |
-| Remote: notifications list/files push | Partial | Phone can send notifications to PC; PC tasks/status polled every 3 s; task-done alert shows while the page is open (no background push service; LAN HTTP has no Web Push). |
+| Remote: background push | Partial | Phone polls `/api/status` and `/api/phone/poll` every 5 s while the app is open; PC tasks/status and phone commands arrive only while the app is awake (no push service; iOS/Android stop background polling). |
 | Plugin marketplace listing | Local only | Install from local folder; no remote marketplace catalogue. |
 | Media "playback position" | Not implemented | Play/pause/next/previous/stop via media keys; no position tracking. |
 | Coding assistant UI | Via agent/tools | Reads/writes code files, runs PowerShell/tests through tools; no dedicated code editor view. |
@@ -181,8 +204,8 @@ Command: `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider` (with `JARV
 | Providers, router fallback, OpenAI-compatible parsing, health | 8 | pass |
 | Assistant tool loop, streaming, regenerate, agent plan/pause/resume/cancel | 11 | pass |
 | Research, verification, routines, reminders, plugins | 15 | pass |
-| Wake word, speech helpers, TTS, remote auth/endpoints/PWA/control, stock tool, MT5 trading, gestures, call alerts, native mobile project files, UI imports/assets, wizard, tool inventory | 40 | pass |
-| **Total** | **91** | **all pass** |
+| Wake word, speech helpers, TTS, remote auth/endpoints/PWA/control, phone poll/push/ack, free AI provider, stock tool, MT5 trading, gestures, call alerts, native mobile project files, UI imports/assets, wizard, tool inventory | 43 | pass |
+| **Total** | **94** | **all pass** |
 
 Manual/automated runtime checks executed:
 - `scripts/ui_smoke.py` (off-screen): 8 page screenshots saved, no exceptions.
@@ -201,6 +224,9 @@ Not verified on this machine:
   capture/VAD/ASR code paths are unit-covered only at the helper level.
 - Webcam capture with a physical camera (OpenCV installed, camera not exercised in tests).
 - PyInstaller executable and Inno Setup installer (scripts only).
+- Native Android / iOS / macOS apps on real devices (voice, hand gestures, QR scan, phone control):
+  compile-checked in GitHub Actions only.
+- Real answers from the free public AI endpoint beyond one manual request ("Systems online, sir.").
 
 ## 6. Known issues / caveats
 

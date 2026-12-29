@@ -23,8 +23,14 @@ mobile/android/build/
 mobile/android/app/build/
 mobile/android/local.properties
 mobile/android/app/src/main/res/mipmap-*/
+mobile/android/app/src/main/assets/
 mobile/ios/JarvisRemote/Assets.xcassets/
 mobile/ios/JarvisRemote/Info.plist
 mobile/ios/JarvisRemote.xcodeproj/
+mobile/ios/build/
+mobile/macos/JarvisMac/Assets.xcassets/
+mobile/macos/JarvisMac/Info.plist
+mobile/macos/JarvisMac.xcodeproj/
+mobile/macos/build/
 *.ipa
 *.apk

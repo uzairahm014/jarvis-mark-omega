@@ -1,4 +1,4 @@
-name: Build mobile apps (Android + iOS)
+name: Build Android, iOS and macOS apps
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -31,6 +31,15 @@ jobs:
         run: |
           python -m pip install --quiet pillow
           python mobile/scripts/make_icons.py android
+
+      # The hologram page (mobile/web) is packaged as the app's assets. The hand landmark model is
+      # fetched here so the hand tracker works offline on the phone.
+      - name: Download the hand tracking model
+        run: |
+          mkdir -p mobile/android/app/src/main/assets
+          curl -fsSL -o mobile/android/app/src/main/assets/hand_landmarker.task \
+            https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+          ls -la mobile/android/app/src/main/assets
 
       # The keystore comes from the repository secrets (see mobile/README.md). Without it the
       # APK is still built, but unsigned.
@@ -57,24 +66,26 @@ jobs:
           unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP/gradle"
           "$RUNNER_TEMP/gradle/gradle-8.9/bin/gradle" --no-daemon assembleRelease
 
-      - name: Check the APK signature
-        if: env.JARVIS_ANDROID_KEYSTORE != ''
+      - name: Check the APK signature and contents
         run: |
-          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
-          if [ -z "$APKSIGNER" ]; then echo "apksigner not found; skipping"; exit 0; fi
-          "$APKSIGNER" verify --print-certs mobile/android/app/build/outputs/apk/release/*.apk | head -4
+          APK=$(ls mobile/android/app/build/outputs/apk/release/*.apk | head -1)
+          if [ -n "$JARVIS_ANDROID_KEYSTORE" ]; then
+            APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+            if [ -n "$APKSIGNER" ]; then "$APKSIGNER" verify --print-certs "$APK" | head -4; fi
+          fi
+          unzip -l "$APK" | grep -E "assets/index.html|assets/holo.js|assets/brain.js|assets/hand_landmarker.task"
 
       - name: Collect the APK
         run: |
           mkdir -p out
-          cp mobile/android/app/build/outputs/apk/release/*.apk out/JARVIS-Remote-Android.apk
+          cp mobile/android/app/build/outputs/apk/release/*.apk out/JARVIS-Android.apk
           ls -la out
 
       - name: Upload the Android artifact
         uses: actions/upload-artifact@v4
         with:
-          name: JARVIS-Remote-Android
-          path: out/JARVIS-Remote-Android.apk
+          name: JARVIS-Android
+          path: out/JARVIS-Android.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -87,7 +98,7 @@ jobs:
           gh release view "$tag" --json isDraft --jq .isDraft >/dev/null 2>&1 || \
             gh release create "$tag" --title "J.A.R.V.I.S. MARK OMEGA $tag" --generate-notes || true
           sleep 3
-          gh release upload "$tag" out/JARVIS-Remote-Android.apk --clobber
+          gh release upload "$tag" out/JARVIS-Android.apk --clobber
 
   ios:
     # The arm64 macOS pool (macos-15, macos-26) is often out of capacity and cancels jobs after
@@ -120,17 +131,18 @@ jobs:
           xcodegen generate
           xcodebuild -project JarvisRemote.xcodeproj -scheme JarvisRemote -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/JarvisRemote.app Payload/
-          zip -qry ../JARVIS-Remote-iOS-unsigned.ipa Payload
-          ls -la ../JARVIS-Remote-iOS-unsigned.ipa
+          test -f Payload/JarvisRemote.app/web/index.html
+          zip -qry ../JARVIS-iOS-unsigned.ipa Payload
+          ls -la ../JARVIS-iOS-unsigned.ipa
 
       - name: Upload the iOS artifact
         uses: actions/upload-artifact@v4
         with:
-          name: JARVIS-Remote-iOS-unsigned
-          path: mobile/JARVIS-Remote-iOS-unsigned.ipa
+          name: JARVIS-iOS-unsigned
+          path: mobile/JARVIS-iOS-unsigned.ipa
           if-no-files-found: error
           retention-days: 30
 
@@ -143,4 +155,59 @@ jobs:
           gh release view "$tag" --json isDraft --jq .isDraft >/dev/null 2>&1 || \
             gh release create "$tag" --title "J.A.R.V.I.S. MARK OMEGA $tag" --generate-notes || true
           sleep 3
-          gh release upload "$tag" mobile/JARVIS-Remote-iOS-unsigned.ipa --clobber
+          gh release upload "$tag" mobile/JARVIS-iOS-unsigned.ipa --clobber
+
+  macos:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Make the app icon
+        run: |
+          python -m pip install --quiet pillow
+          python mobile/scripts/make_icons.py macos
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      # Builds the Mac app and signs it ad-hoc, so macOS runs it after the download is allowed.
+      - name: Build the Mac app (unsigned, ad-hoc signed)
+        working-directory: mobile/macos
+        run: |
+          xcodegen generate
+          xcodebuild -project JarvisMac.xcodeproj -scheme JarvisMac -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          APP=build/Build/Products/Release/JARVIS.app
+          test -f "$APP/Contents/Resources/web/index.html"
+          codesign --force --deep --sign - "$APP"
+          ditto -c -k --keepParent "$APP" ../JARVIS-macOS-unsigned.zip
+          ls -la ../JARVIS-macOS-unsigned.zip
+
+      - name: Upload the macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JARVIS-macOS-unsigned
+          path: mobile/JARVIS-macOS-unsigned.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Attach the Mac app to the release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          gh release view "$tag" --json isDraft --jq .isDraft >/dev/null 2>&1 || \
+            gh release create "$tag" --title "J.A.R.V.I.S. MARK OMEGA $tag" --generate-notes || true
+          sleep 3
+          gh release upload "$tag" mobile/JARVIS-macOS-unsigned.zip --clobber

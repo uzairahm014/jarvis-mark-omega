@@ -32,7 +32,7 @@ DEFAULTS: dict[str, Any] = {
             "research": {"provider": "", "model": ""},
         },
         "active_provider": "openai",
-        "fallback_order": ["openai", "openrouter", "groq", "deepseek", "ollama", "lmstudio", "llamacpp", "anthropic", "gemini"],
+        "fallback_order": ["openai", "openrouter", "groq", "deepseek", "ollama", "lmstudio", "llamacpp", "anthropic", "gemini", "free"],
         "temperature": 0.6,
         "max_tokens": 2048,
         "max_tool_iterations": 8,
@@ -73,6 +73,12 @@ DEFAULTS: dict[str, Any] = {
             "gemini": {
                 "label": "Google Gemini", "kind": "gemini", "base_url": "https://generativelanguage.googleapis.com",
                 "model": "gemini-2.0-flash", "vision_model": "gemini-2.0-flash", "needs_key": True, "enabled": True,
+            },
+            "free": {
+                # No account and no key. Public endpoint, about one answer every 45 seconds per network.
+                # General chat only (no tool calling); used as the last fallback.
+                "label": "Free AI (no key)", "kind": "free", "base_url": "https://text.pollinations.ai",
+                "model": "openai", "vision_model": "", "needs_key": False, "enabled": True,
             },
         },
     },
