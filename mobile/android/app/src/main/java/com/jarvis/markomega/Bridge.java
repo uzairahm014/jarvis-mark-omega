@@ -12,6 +12,7 @@ import android.media.AudioManager;
 import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -25,6 +26,7 @@ import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
 import android.view.SurfaceView;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
@@ -385,11 +387,11 @@ public class Bridge {
             tts.setLanguage(Locale.US);
         }
         try {
-            List<TextToSpeech.Voice> voices = tts.getVoices();
-            TextToSpeech.Voice best = null;
+            List<Voice> voices = tts.getVoices();
+            Voice best = null;
             int bestScore = -1;
             if (voices != null) {
-                for (TextToSpeech.Voice v : voices) {
+                for (Voice v : voices) {
                     Locale l = v.getLocale();
                     if (l == null || !"en".equals(l.getLanguage())) continue;
                     String n = v.getName() == null ? "" : v.getName().toLowerCase(Locale.ROOT);
@@ -399,7 +401,7 @@ public class Bridge {
                     if (n.contains("gbd") || n.contains("gbm") || n.contains("male")) score += 4;
                     if (n.contains("gbc") || n.contains("gbf") || n.contains("female")) score -= 2;
                     if (n.contains("network")) score += 1;
-                    if (v.getQuality() >= TextToSpeech.Voice.QUALITY_HIGH) score += 2;
+                    if (v.getQuality() >= Voice.QUALITY_HIGH) score += 2;
                     if (score > bestScore) {
                         bestScore = score;
                         best = v;
