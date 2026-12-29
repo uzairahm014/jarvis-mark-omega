@@ -44,8 +44,10 @@ final class WebEngine: NSObject, WKScriptMessageHandler {
     func makeWebView() -> WKWebView {
         if let existing = web { return existing }
         let config = WKWebViewConfiguration()
+        #if os(iOS)
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
+        #endif
         let controller = WKUserContentController()
         controller.add(self, name: "jarvis")
         config.userContentController = controller
