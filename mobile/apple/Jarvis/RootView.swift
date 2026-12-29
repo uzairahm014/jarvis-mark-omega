@@ -5,14 +5,22 @@ import WebKit
 /// The web view is only a surface; every capability comes from the native bridge.
 struct JarvisRootView: View {
     var body: some View {
+        #if os(iOS)
+        if #available(iOS 16.0, *) {
+            base.statusBarHidden(true).persistentSystemOverlays(.hidden)
+        } else {
+            base.statusBarHidden(true)
+        }
+        #else
+        base
+        #endif
+    }
+
+    private var base: some View {
         JarvisWebView()
             .ignoresSafeArea()
             .background(Color(red: 0.008, green: 0.039, blue: 0.102))
             .preferredColorScheme(.dark)
-            #if os(iOS)
-            .statusBarHidden(true)
-            .persistentSystemOverlays(.hidden)
-            #endif
     }
 }
 

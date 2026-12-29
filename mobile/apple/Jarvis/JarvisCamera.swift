@@ -171,7 +171,7 @@ final class JarvisCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
             guard let p = points[name], p.confidence > 0.25 else { return nil }
             return p.location
         }
-        guard let wrist = pt(.wrist), let thumbMcp = pt(.thumbMCP), let thumbTip = pt(.thumbTip),
+        guard let wrist = pt(.wrist), let thumbBase = pt(.thumbMP), let thumbTip = pt(.thumbTip),
               let indexMcp = pt(.indexMCP), let indexPip = pt(.indexPIP), let indexTip = pt(.indexTip),
               let middleMcp = pt(.middleMCP), let middlePip = pt(.middlePIP), let middleTip = pt(.middleTip),
               let ringPip = pt(.ringPIP), let ringTip = pt(.ringTip),
@@ -191,9 +191,9 @@ final class JarvisCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
 
         var gesture = ""
         if count == 0 {
-            if thumbOut && d(thumbTip, thumbMcp) > palm * 0.9 {
+            if thumbOut && d(thumbTip, thumbBase) > palm * 0.9 {
                 // Vision's y grows upward: a thumb tip above its base is a thumbs up.
-                gesture = thumbTip.y > thumbMcp.y ? "thumb_up" : "thumb_down"
+                gesture = thumbTip.y > thumbBase.y ? "thumb_up" : "thumb_down"
             } else {
                 gesture = "fist"
             }

@@ -387,7 +387,7 @@ public class Bridge {
             tts.setLanguage(Locale.US);
         }
         try {
-            List<Voice> voices = tts.getVoices();
+            java.util.Set<Voice> voices = tts.getVoices();
             Voice best = null;
             int bestScore = -1;
             if (voices != null) {
