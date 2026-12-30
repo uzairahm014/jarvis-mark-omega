@@ -1,9 +1,7 @@
-"""Real system monitoring: CPU, RAM, disk, network and NVIDIA GPU (via nvidia-smi)."""
+"""Real system monitoring: CPU, RAM, disk, network and NVIDIA GPU (through its driver)."""
 from __future__ import annotations
 
 import os
-import shutil
-import subprocess
 import threading
 import time
 from collections import deque
@@ -11,21 +9,8 @@ from typing import Any
 
 import psutil
 
+from .nvml import Nvml
 from ..core.events import MONITOR_SAMPLE, SYSTEM_ALERT, bus
-
-
-def _nvidia_smi() -> str | None:
-    if os.name != "nt":
-        return shutil.which("nvidia-smi")
-    candidates = [
-        shutil.which("nvidia-smi"),
-        r"C:\Windows\System32\nvidia-smi.exe",
-        r"C:\Program Files\NVIDIA Corporation\NVSMI\nvidia-smi.exe",
-    ]
-    for candidate in candidates:
-        if candidate and os.path.exists(candidate):
-            return candidate
-    return None
 
 
 class SystemMonitor:
@@ -40,8 +25,7 @@ class SystemMonitor:
         }
         self.alerts: list[dict[str, Any]] = []
         self._alert_cooldown: dict[str, float] = {}
-        self._smi = _nvidia_smi()
-        self._gpu_name = ""
+        self._nvml = Nvml()
         self._last_net = psutil.net_io_counters()
         self._last_net_time = time.time()
         self._tick = 0
@@ -63,7 +47,7 @@ class SystemMonitor:
     def _interval(self) -> float:
         if self.settings.get("monitoring.gaming_mode", False):
             return float(self.settings.get("monitoring.gaming_interval", 5.0))
-        return float(self.settings.get("monitoring.interval", 1.5))
+        return float(self.settings.get("monitoring.interval", 4.0))
 
     def _loop(self) -> None:
         psutil.cpu_percent(interval=None)
@@ -78,31 +62,6 @@ class SystemMonitor:
             self._stop.wait(self._interval())
 
     # -- sampling ----------------------------------------------------
-    def _gpu(self) -> dict[str, Any]:
-        if not self._smi:
-            return {"available": False, "name": "", "util": None, "temp": None, "mem_used_mb": None, "mem_total_mb": None}
-        try:
-            result = subprocess.run(
-                [self._smi, "--query-gpu=name,utilization.gpu,temperature.gpu,memory.used,memory.total",
-                 "--format=csv,noheader,nounits"],
-                capture_output=True, text=True, timeout=5,
-            )
-            if result.returncode != 0 or not result.stdout.strip():
-                return {"available": False, "name": "", "util": None, "temp": None, "mem_used_mb": None, "mem_total_mb": None}
-            line = result.stdout.strip().splitlines()[0]
-            parts = [p.strip() for p in line.split(",")]
-            name, util, temp, mem_used, mem_total = (parts + ["", "", "", "", ""])[:5]
-            self._gpu_name = name
-            return {
-                "available": True, "name": name,
-                "util": float(util) if util.replace(".", "", 1).isdigit() else None,
-                "temp": float(temp) if temp.replace(".", "", 1).isdigit() else None,
-                "mem_used_mb": float(mem_used) if mem_used.replace(".", "", 1).isdigit() else None,
-                "mem_total_mb": float(mem_total) if mem_total.replace(".", "", 1).isdigit() else None,
-            }
-        except Exception:
-            return {"available": False, "name": "", "util": None, "temp": None, "mem_used_mb": None, "mem_total_mb": None}
-
     def sample(self) -> dict[str, Any]:
         cpu_total = psutil.cpu_percent(interval=None)
         cpu_per_core = psutil.cpu_percent(interval=None, percpu=True)
@@ -120,7 +79,7 @@ class SystemMonitor:
         up_rate = (net.bytes_sent - self._last_net.bytes_sent) / elapsed / 1024
         self._last_net = net
         self._last_net_time = now
-        gpu = self._gpu()
+        gpu = self._nvml.read()
         temps: dict[str, float] = {}
         try:
             raw = psutil.sensors_temperatures()  # type: ignore[attr-defined]
@@ -141,17 +100,6 @@ class SystemMonitor:
             active_apps.append(active_window())
         except Exception:
             pass
-        top_procs = []
-        for proc in sorted(psutil.process_iter(["pid", "name", "memory_info", "cpu_percent"]), key=lambda p: (p.info.get("memory_info").rss if p.info.get("memory_info") else 0), reverse=True)[:8]:
-            try:
-                top_procs.append({
-                    "pid": proc.info["pid"], "name": proc.info.get("name") or "?",
-                    "memory_mb": round((proc.info.get("memory_info").rss if proc.info.get("memory_info") else 0) / 1048576, 1),
-                    "cpu": proc.info.get("cpu_percent") or 0.0,
-                })
-            except Exception:
-                continue
-
         sample = {
             "time": now,
             "cpu": round(cpu_total, 1),
@@ -168,7 +116,6 @@ class SystemMonitor:
             "net_up_kbps": round(up_rate, 1),
             "gpu": gpu,
             "active_window": active_apps[0] if active_apps else {},
-            "top_processes": top_procs,
             "battery": battery_info,
             "uptime_s": int(now - psutil.boot_time()),
             "gaming_mode": bool(self.settings.get("monitoring.gaming_mode", False)),

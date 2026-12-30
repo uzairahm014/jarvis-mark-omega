@@ -96,7 +96,7 @@ class SpeechRecognizer:
                 import os
                 model_dir = os.path.join(str(self.settings.home), "models")
                 os.makedirs(model_dir, exist_ok=True)
-                self._model = WhisperModel(name, device="cpu", compute_type="int8", download_root=model_dir)
+                self._model = WhisperModel(name, device="cpu", compute_type="int8", cpu_threads=4, download_root=model_dir)
                 self._model_name = name
         return self._model
 

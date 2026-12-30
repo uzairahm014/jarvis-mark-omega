@@ -13,7 +13,7 @@ from array import array
 from pathlib import Path
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QObject, QTimer, QUrl, Signal
-from PySide6.QtMultimedia import QAudioFormat, QAudioSink, QAudioSource, QMediaDevices, QMediaPlayer, QAudioOutput
+from PySide6.QtMultimedia import QAudio, QAudioFormat, QAudioSink, QAudioSource, QMediaDevices, QMediaPlayer, QAudioOutput
 
 
 def list_input_devices() -> list[str]:
@@ -305,7 +305,7 @@ class SpeechPlayer(QObject):
             index = int(elapsed / 0.05)
             if index < len(self._envelope):
                 self.level.emit(self._envelope[index] * 0.8)
-            if elapsed >= self._duration - 0.03 or (self._sink is not None and self._sink.state() == QAudioSink.State.IdleState and self._sink_buffer is not None and self._sink_buffer.atEnd()):
+            if elapsed >= self._duration - 0.03 or (self._sink is not None and self._sink.state() == QAudio.State.IdleState and self._sink_buffer is not None and self._sink_buffer.atEnd()):
                 self._finish()
         elif self._mode == "media":
             if self._player.playbackState() in (QMediaPlayer.PlaybackState.StoppedState,):

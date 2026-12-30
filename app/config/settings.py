@@ -97,6 +97,7 @@ DEFAULTS: dict[str, Any] = {
         "output_device": "",
         "vad_threshold": 0.015,
         "silence_ms": 900,
+        "character": "jarvis",
         "barge_in": True,
         "followup_seconds": 8,
     },
@@ -144,7 +145,7 @@ DEFAULTS: dict[str, Any] = {
     },
     "memory": {"enabled": True, "max_context_memories": 8},
     "monitoring": {
-        "interval": 1.5,
+        "interval": 4.0,
         "gaming_interval": 5.0,
         "alerts": {"cpu": 92, "ram": 92, "gpu_temp": 84},
         "gaming_mode": False,
@@ -167,12 +168,7 @@ DEFAULTS: dict[str, Any] = {
         "magic": 777001,
     },
     "alerts": {"call_enabled": False, "twilio_sid": "", "twilio_from": "", "call_to": ""},
-    "ui": {
-        "fullscreen": False,
-        "overlay_opacity": 0.88,
-        "panel_sizes": [280, 1, 300],
-        "minimize_to_tray": True,
-    },
+    "user": {"town": ""},
     "automation": {"enabled": True},
     "researcher": {"max_sources": 5, "max_pages": 4, "timeout": 20},
 }
@@ -215,6 +211,8 @@ class Settings:
                 try:
                     stored = json.loads(self.path.read_text(encoding="utf-8"))
                     self._data = _deep_merge(DEFAULTS, stored)
+                    if self._data["monitoring"]["interval"] == 1.5:      # the old default, meant for on-screen graphs
+                        self._data["monitoring"]["interval"] = 4.0
                 except Exception:
                     self._data = copy.deepcopy(DEFAULTS)
             else:

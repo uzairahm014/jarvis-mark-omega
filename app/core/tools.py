@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -11,7 +12,7 @@ from ..ai.providers import ChatMessage, ToolCall
 from ..computer import applications, browser, files, gestures, keyboard, mouse, system, terminal, trading
 from ..core.events import ACTIVITY, bus
 from ..core.permissions import PermissionDenied
-from . import phone_call
+from . import autonomy, everyday, phone_call
 
 
 @dataclass
@@ -236,7 +237,7 @@ class ToolRegistry:
         self.add("call_me", "Call your phone and speak a message (needs Twilio call alerts set up in config.json and secrets.json).",
                  _obj({"message": {"type": "string"}}, ["message"]),
                  lambda message: phone_call.place_call(settings, message, perms), "system")
-        self.add("phone_control", "Control the paired JARVIS phone app (Android / iPhone): make the phone speak text, show a notification, vibrate, open a web address or an app on the phone, open a call or a message, switch the torch, or set a timer. action: say|notify|vibrate|open_url|open_app|dial|sms|flashlight|timer. value: text, URL, app name, phone number or timer seconds. body: message text for sms. on: true/false for flashlight. kind: soft|double|success for vibrate.",
+        self.add("phone_control", "Control the paired JARVIS phone app (Android / iPhone): make the phone speak text, show a notification, vibrate, open a web address or an app on the phone, open a call or a message, switch the torch, or set a timer. action: say|call (ring the phone like an incoming call and speak)|notify|vibrate|open_url|open_app|dial|sms|flashlight|timer. value: text, URL, app name, phone number or timer seconds. body: message text for sms. on: true/false for flashlight. kind: soft|double|success for vibrate.",
                  _obj({"action": {"type": "string"}, "value": {"type": "string"}, "body": {"type": "string"},
                        "on": {"type": "boolean"}, "kind": {"type": "string"}}, ["action"]),
                  lambda action, value="", body="", on=True, kind="double": self._phone_control(action, value, body, on, kind), "system")
@@ -292,6 +293,32 @@ class ToolRegistry:
                  _obj({"name": {"type": "string"}, "args": {"type": "object"}}, ["name"]),
                  lambda name, args=None: plugins.run(name, args or {}) if plugins else {"ok": False, "message": "Plugins unavailable."}, "plugins")
 
+        # ---------- jobs JARVIS takes over ----------
+        self.watcher = autonomy.Watcher(self.ring_phone)
+        self.add("watch_program", "Watch a running program (render, build, download, game, export) and ring the user's phone when it finishes. Use for 'call me when X is done'. until: auto|exit|idle.",
+                 _obj({"name": {"type": "string", "description": "process or program name"}, "until": {"type": "string"}}, ["name"]),
+                 lambda name, until="auto": self.watcher.add(name, until), "jobs")
+        self.add("watch_list", "List or cancel the programs being watched. action: list|cancel.",
+                 _obj({"action": {"type": "string"}}),
+                 lambda action="list": {"ok": True, "message": f"Stopped watching {self.watcher.cancel()} program(s)."} if action == "cancel" else
+                 {"ok": True, "message": "\n".join(f"{j['name']} ({j['until']})" for j in self.watcher.list()) or "I am not watching anything."}, "jobs")
+        self.add("browser_history", "Find a web page or video the user visited before, by words and age in days. Set videos_only for 'the video I watched'.",
+                 _obj({"query": {"type": "string"}, "days": {"type": "number"}, "videos_only": {"type": "boolean"}}),
+                 lambda query="", days=14, videos_only=False: self._browser_history(query, days, videos_only), "web")
+        self.add("build_with_claude", "Have Claude Code build a game, website or program in a new folder, in the background. Rings the user when done.",
+                 _obj({"objective": {"type": "string", "description": "complete description of what to build"}, "name": {"type": "string"}}, ["objective"]),
+                 lambda objective, name="": autonomy.build_with_claude(objective, name, perms, self.ring_phone), "jobs")
+        self.add("blender_script", "Run a Blender Python (bpy) script without a window, to model, render or export. Save results with an absolute path in the script.",
+                 _obj({"script": {"type": "string"}, "blend_file": {"type": "string"}}, ["script"]),
+                 lambda script, blend_file="": autonomy.run_blender(script, blend_file, perms), "creative")
+        self.add("unreal_script", "Run a Python script in the open Unreal Editor.",
+                 _obj({"script": {"type": "string"}}, ["script"]),
+                 lambda script: autonomy.run_unreal(script, perms), "creative")
+        self.add("link_phone", "Let the user's phone connect to this computer over the home network: opens the link and gives the pairing code to say aloud.",
+                 _obj({}), lambda: self._link_phone(), "phone")
+
+        everyday.register(self, _obj)
+
         # ---------- task control ----------
         self.add("list_tasks", "List background agent tasks and their status.",
                  _obj({}),
@@ -301,6 +328,34 @@ class ToolRegistry:
                  lambda task_id, action: self._control_task(task_id, action), "agent")
 
     # -- handlers needing extra logic ---------------------------------
+    def ring_phone(self, message: str) -> None:
+        """Tell the user something finished: ring the phone, and say it on this computer too."""
+        remote = self.services.get("remote")
+        if remote is not None:
+            remote.push_phone_command("call", text=message[:400])
+        bus.emit(ACTIVITY, message)
+        bus.emit("jarvis.announce", message)
+        bus.emit("notify", {"title": "J.A.R.V.I.S.", "message": message})
+
+    def _browser_history(self, query: str, days: float, videos_only: bool) -> dict[str, Any]:
+        self.perms.check("files.read", "Search the browser history", query)
+        return autonomy.browser_history(query, days, videos_only)
+
+    def _link_phone(self) -> dict[str, Any]:
+        remote, settings = self.services.get("remote"), self.services["settings"]
+        if remote is None:
+            return {"ok": False, "message": "The phone link is unavailable."}
+        if not remote.phone_ready:
+            self.perms.check("security.link", "Open this computer to your phone on the home network", "Only devices with the pairing code can connect.")
+            settings.set("remote.enabled", True)
+            settings.set("remote.host", "0.0.0.0")
+            remote.stop()
+            ok, message = remote.start()
+            if not ok:
+                return {"ok": False, "message": message}
+        code = remote.rotate_pairing_code()
+        return {"ok": True, "message": f"The code is {', '.join(code)}. On the phone say: Jarvis, link my computer. The code works for ten minutes.", "code": code}
+
     def _system_status(self) -> dict[str, Any]:
         monitor = self.services.get("monitor")
         if monitor is None:
@@ -320,7 +375,10 @@ class ToolRegistry:
         lines.append(f"Network: {sample.get('net_down_kbps')} KB/s down, {sample.get('net_up_kbps')} KB/s up")
         window = sample.get("active_window") or {}
         lines.append(f"Active window: {window.get('title')} ({window.get('process')})")
-        return {"ok": True, "message": "\n".join(lines)}
+        spoken = f"The processor is at {sample.get('cpu') or 0:.0f} percent and memory at {sample.get('ram') or 0:.0f}"
+        if gpu.get("available"):
+            spoken += f", with the graphics card at {gpu.get('util') or 0:.0f} percent and {gpu.get('temp') or 0:.0f} degrees"
+        return {"ok": True, "message": "\n".join(lines), "spoken": spoken + ", sir."}
 
     def _stock_price(self, symbol: str) -> dict[str, Any]:
         import httpx
@@ -391,6 +449,8 @@ class ToolRegistry:
             return remote.push_phone_command("say", text=text[:500])
         if act == "notify":
             return remote.push_phone_command("notify", text=text[:300])
+        if act == "call":
+            return remote.push_phone_command("call", text=(text or "This is Jarvis, sir.")[:400])
         if act == "vibrate":
             return remote.push_phone_command("vibrate", kind=str(kind or "double")[:20])
         if act == "open_url":
@@ -537,7 +597,7 @@ class ToolRegistry:
             return {"ok": False, "message": "Agent engine unavailable."}
         tasks = agent.list_tasks()
         if not tasks:
-            return {"ok": True, "message": "No background tasks yet."}
+            return {"ok": True, "message": "No background tasks yet, sir."}
         return {"ok": True, "message": "\n".join(f"[{t['id']}] {t['status']}: {t['title']} (step {t['current_step']}/{max(1, len(t['plan']))})" for t in tasks)}
 
     def _control_task(self, task_id: str, action: str) -> dict[str, Any]:
@@ -554,6 +614,48 @@ class ToolRegistry:
         return {"ok": False, "message": "action must be pause, resume or cancel."}
 
 
+# Results of these tools are already complete spoken answers, so a slow free model need not repeat them.
+SPOKEN_RESULTS = {"open_app", "open_url", "web_search", "system_volume", "media_control", "brightness", "notify", "lock_screen",
+                  "set_reminder", "memory_save", "get_system_status", "mt5_status", "mt5_quote", "mt5_positions", "start_agent_task", "watch_program", "watch_list", "build_with_claude", "link_phone",
+                  "phone_control", "stock_price", "focus_window", "control_task", "create_routine", "list_tasks", "close_app", "weather", "set_town", "news", "briefing", "play",
+                  "arrange_window", "computer_power", "set_voice", "jarvis_window", "save_copied_key", "update_self"}
+# Always offered to a model with a small request limit; the rest are added by relevance.
+CORE_TOOLS = ["open_app", "open_url", "read_webpage", "search_files", "read_file", "write_file", "run_command", "list_tasks", "start_agent_task"]
+_HINTS = {"window_act": "click press button tap fill type field form menu app window select", "window_read": "read window button app what says click press fill order",
+          "play": "play song music video listen youtube", "weather": "weather rain cold hot temperature forecast", "news": "news headlines happening",
+          "watch_program": "call me when done finished finish ready rams render rendering ring tell notify download export",
+          "browser_history": "video watched visited page site week ago yesterday history article saw",
+          "build_with_claude": "make build create game website app program code claude", "write_document": "csv report document spreadsheet pdf word",
+          "phone_control": "phone message text call love torch", "blender_script": "blender model render 3d", "unreal_script": "unreal engine level editor",
+          "stock_price": "stock stocks share shares price", "look_at_screen": "screen looking see error", "link_phone": "link pair connect phone",
+          "system_volume": "volume louder quieter sound mute", "media_control": "music song pause play skip next", "research_topic": "research investigate report compare",
+          "set_reminder": "remind reminder later", "get_system_status": "cpu gpu ram memory temperature status running hard busy slow working hot load performance", "list_running_apps": "running open programs apps tasks",
+          "memory_save": "remember usual always prefer", "memory_search": "usual normally favourite remember place order"}
+
+
+def select_tools(schemas: list[dict[str, Any]], text: str, budget: int) -> list[dict[str, Any]]:
+    """Choose the most relevant tools whose descriptions fit in `budget` characters."""
+    asked = set(re.findall(r"[a-z0-9]{3,}", text.lower()))
+
+    described = {t["name"]: set(re.findall(r"[a-z0-9]{4,}", t["description"].lower())) for t in schemas}
+    # a word found in many descriptions ("computer", "user") says little; a rare one says a lot
+    spread = {w: sum(w in words for words in described.values()) for w in asked}
+
+    def score(tool: dict[str, Any]) -> float:
+        name = set(tool["name"].split("_"))
+        hints = set(_HINTS.get(tool["name"], "").split())
+        rare = sum(2 / spread[w] for w in asked & described[tool["name"]])
+        return 4 * len(asked & hints) + 3 * len(asked & name) + rare + (2.5 if tool["name"] in CORE_TOOLS else 0)
+
+    chosen, used = [], 0
+    for tool in sorted(schemas, key=score, reverse=True):
+        size = len(json.dumps(tool)) + 45
+        if used + size <= budget:
+            chosen.append(tool)
+            used += size
+    return chosen
+
+
 # ---------------------------------------------------------------------------
 def run_tool_loop(router, registry: ToolRegistry, role: str, messages: list[ChatMessage],
                   max_iterations: int = 8, activity: Callable[[str], None] | None = None,
@@ -563,6 +665,15 @@ def run_tool_loop(router, registry: ToolRegistry, role: str, messages: list[Chat
     working = list(messages)
     schemas = registry.schemas() if tools_enabled else None
     final_text = ""
+    small = 0
+    if schemas and hasattr(router, "resolve"):
+        try:
+            small = int(getattr(router.resolve(role)[0], "max_request_chars", 0) or 0)
+        except Exception:
+            small = 0
+    if small:
+        request = " ".join(m.text() for m in working if m.role == "user")[-1500:]
+        schemas = select_tools(schemas, request, small // 2)
     for iteration in range(max_iterations):
         if cancel_event is not None and cancel_event.is_set():
             final_text = "Stopped at your request."
@@ -572,6 +683,7 @@ def run_tool_loop(router, registry: ToolRegistry, role: str, messages: list[Chat
             working.append(ChatMessage("assistant", response.content or "", tool_calls=[
                 {"id": tc.id, "name": tc.name, "arguments": tc.arguments} for tc in response.tool_calls
             ]))
+            spoken: list[str] = []
             for call in response.tool_calls:
                 if cancel_event is not None and cancel_event.is_set():
                     break
@@ -582,9 +694,15 @@ def run_tool_loop(router, registry: ToolRegistry, role: str, messages: list[Chat
                 if len(message_text) > 4000:
                     message_text = message_text[:4000] + "\n... (truncated)"
                 payload = {"ok": result.get("ok", False), "message": message_text}
+                if call.name in SPOKEN_RESULTS:
+                    spoken.append(str(result.get("spoken") or message_text))
                 working.append(ChatMessage("tool", json.dumps(payload, default=str)[:6000], tool_call_id=call.id, name=call.name))
                 if activity:
                     activity(f"{call.name.replace('_', ' ')}: {'done' if result.get('ok') else 'failed'}")
+            if small and spoken and len(spoken) == len(response.tool_calls):
+                final_text = " ".join(spoken)
+                working.append(ChatMessage("assistant", final_text))
+                break
             if iteration == max_iterations - 1:
                 # Force a final answer with no more tools.
                 final = router.complete(role, working + [ChatMessage("user", "Stop using tools and give the final answer now.")], tools=None, temperature=temperature)

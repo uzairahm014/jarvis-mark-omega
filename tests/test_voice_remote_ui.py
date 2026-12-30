@@ -173,53 +173,6 @@ def test_remote_server_settings_default_localhost(ctx):
 # ---------------------------------------------------------------------------
 # UI imports (no display needed)
 # ---------------------------------------------------------------------------
-def test_ui_modules_import():
-    from app.ui import theme, widgets, overlay, main_window
-    from app.ui.views import command_view, earth_page, memory_view, plugins_view, routines_view, settings_view, setup_wizard, tasks_view, vision_view
-    from app.ui.panels import monitor_panel
-    assert theme.CYAN == "#00d4ff"
-    assert callable(main_window.MainWindow)
-    assert "JARVIS" in theme.QSS or "QPushButton" in theme.QSS
-    for module in (command_view, earth_page, memory_view, plugins_view, routines_view, settings_view, setup_wizard, tasks_view, vision_view, monitor_panel, widgets, overlay):
-        assert module is not None
-
-
-def test_reactor_and_earth_assets_exist():
-    from pathlib import Path
-    import app.ui as ui_pkg
-    assets = Path(ui_pkg.__file__).resolve().parent / "assets"
-    for name in ("reactor.html", "earth.html", "earth_day.jpg", "earth_night.png"):
-        path = assets / name
-        assert path.exists() and path.stat().st_size > 500, name
-
-
-def test_setup_wizard_pages_and_finish(ctx):
-    import sys
-    from PySide6.QtCore import QCoreApplication, Qt
-    if QCoreApplication.instance() is None:
-        QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts, True)
-        QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_UseSoftwareOpenGL, False)
-    app = QCoreApplication.instance()
-    if app is None:
-        from PySide6.QtWidgets import QApplication
-        app = QApplication(sys.argv[:1])
-    from app.ui.views.setup_wizard import SetupWizard
-    ctx.settings.set("app.first_run", True)
-    wizard = SetupWizard(ctx)
-    assert len(wizard.pages) == 6
-    wizard._next()  # AI page
-    wizard._next()  # voice page
-    wizard._next()  # vision page
-    wizard._next()  # permissions page
-    wizard._next()  # finish page
-    assert wizard.page_index == 5
-    wizard._run_test()
-    assert "System telemetry" in wizard.test_output.text()
-    wizard._next()  # finish
-    assert ctx.settings.get("app.first_run") is False
-    wizard.deleteLater()
-
-
 def test_all_tools_registered(ctx):
     names = set(ctx.registry.tools)
     expected = {
@@ -369,10 +322,12 @@ def test_native_mobile_projects_and_workflow_exist():
     root = Path(__file__).resolve().parents[1]
     checks = {
         # The local app bundled in every native shell: boot screen, hologram, voice, gestures, brain.
-        "mobile/web/index.html": ['id="boot"', 'id="holo"', "holo.js", "brain.js", 'id="pair"', 'id="pScan"'],
+        "mobile/web/index.html": ['id="boot"', 'id="holo"', "core.js", "holo.js", "agent.js", "brain.js"],
         "mobile/web/holo.js": ["window.jarvisNative", "function ncall", "postMessage", "requestAnimationFrame"],
-        "mobile/web/brain.js": ["source: 'phone'", "/api/phone/poll", "/api/phone/ack", "text.pollinations.ai",
-                                "WAKE_RE", "open_palm", "thumb_up", "/api/pair", "function boot"],
+        "mobile/web/brain.js": ["source: 'phone'", "/api/phone/poll", "/api/phone/ack", "agentAnswer",
+                                "WAKE_RE", "open_palm", "thumb_up", "/api/confirm", "function boot"],
+        "mobile/web/agent.js": ["text.pollinations.ai", "/api/pair", "/api/hello", "askYesNo"],
+        "mobile/apple/Jarvis/JarvisNative.swift": ["CXProvider", "FoundationModels", "CNContactStore", "isPublic"],
         "mobile/android/app/src/main/java/com/jarvis/markomega/MainActivity.java": [
             "class MainActivity", "ScanContract", "file:///android_asset/index.html", "new Bridge("],
         "mobile/android/app/src/main/java/com/jarvis/markomega/Bridge.java": ["SpeechRecognizer", "TextToSpeech", "onQrResult"],
@@ -381,11 +336,11 @@ def test_native_mobile_projects_and_workflow_exist():
         "mobile/android/app/src/main/AndroidManifest.xml": ["android.permission.INTERNET", "android.permission.CAMERA",
                                                             "android.permission.RECORD_AUDIO", "usesCleartextTraffic"],
         "mobile/android/app/build.gradle": ["com.google.mediapipe:tasks-vision", "com.journeyapps:zxing-android-embedded",
-                                           "JARVIS_ANDROID_KEYSTORE", 'versionName "1.0.18"', "versionCode 18"],
+                                           "JARVIS_ANDROID_KEYSTORE", 'versionName "1.2.0"', "versionCode 21"],
         "mobile/android/settings.gradle": ["include ':app'"],
         "mobile/ios/project.yml": ["JarvisRemote", "CODE_SIGNING_ALLOWED: NO", "NSAllowsLocalNetworking",
-                                   'MARKETING_VERSION: "1.0.18"', "../web", "../apple/Jarvis"],
-        "mobile/macos/project.yml": ["JarvisMac", "com.jarvis.markomega.mac", 'MARKETING_VERSION: "1.0.18"',
+                                   'MARKETING_VERSION: "1.2.0"', "../web", "../apple/Jarvis"],
+        "mobile/macos/project.yml": ["JarvisMac", "com.jarvis.markomega.mac", 'MARKETING_VERSION: "1.2.0"',
                                      "../web", "../apple/Jarvis"],
         "mobile/apple/Jarvis/JarvisApp.swift": ["@main", "JarvisRootView()"],
         "mobile/apple/Jarvis/RootView.swift": ["WKWebView", 'subdirectory: "web"', "JarvisBridge"],
@@ -404,52 +359,42 @@ def test_native_mobile_projects_and_workflow_exist():
     assert (root / "mobile/README.md").exists()
 
 
-def test_free_ai_provider_needs_no_key(monkeypatch):
+def test_free_ai_calls_tools_waits_its_turn_and_stays_small(monkeypatch):
+    import json
+
     import httpx
     import pytest
     from app.ai.providers import ChatMessage, FreeAIProvider, ProviderError
+    from app.ai.providers import free as free_module
 
-    provider = FreeAIProvider("free", {"label": "Free AI (no key)", "base_url": "https://text.pollinations.ai",
-                                        "model": "openai", "needs_key": False})
-    seen = {}
+    sent, waits, replies = [], [], []
 
-    class Reply:
-        def __init__(self, status=200, text="Systems online, sir.", headers=None):
-            self.status_code = status
-            self.text = text
-            self.headers = headers or {}
+    def handler(request):
+        sent.append((str(request.url), json.loads(request.content)))
+        return replies.pop(0)
 
-    class Client:
-        reply = Reply()
+    real = httpx.Client
+    monkeypatch.setattr(httpx, "Client", lambda **k: real(transport=httpx.MockTransport(handler)))
+    monkeypatch.setattr(free_module.time, "sleep", waits.append)
+    provider = FreeAIProvider("free", {"label": "Free AI", "base_url": "https://text.pollinations.ai", "model": "openai", "needs_key": False})
+    busy = httpx.Response(402, json={"error": {"message": "Free limit reached: 1 reply every 45 seconds per network. Retry after 43s"}})
+    call = {"id": "1", "type": "function", "function": {"name": "open_app", "arguments": '{"query": "blender"}'}}
+    tool = {"name": "open_app", "description": "Open", "parameters": {"type": "object", "properties": {}}}
 
-        def __init__(self, *a, **k):
-            pass
+    replies[:] = [busy, httpx.Response(200, json={"choices": [{"message": {"content": "", "tool_calls": [call]}}]})]
+    res = provider.complete("openai", [ChatMessage("system", "You are JARVIS."), ChatMessage("user", "old " * 6000),
+                                       ChatMessage("assistant", "ok"), ChatMessage("user", "Open Blender")], [tool])
+    assert res.tool_calls[0].name == "open_app" and res.tool_calls[0].arguments == {"query": "blender"}
+    assert waits == [44.0]
+    url, body = sent[-1]
+    assert url == "https://text.pollinations.ai/openai" and len(json.dumps(body)) <= 15000
+    assert [m["content"] for m in body["messages"]] == ["You are JARVIS.", "Open Blender"]
 
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *a):
-            return False
-
-        def get(self, url, params=None, headers=None):
-            seen["url"] = url
-            seen["params"] = params
-            return Client.reply
-
-    monkeypatch.setattr(httpx, "Client", Client)
-    res = provider.complete("openai", [ChatMessage("system", "You are JARVIS."), ChatMessage("user", "Are you online?")])
-    assert res.content == "Systems online, sir." and res.provider == "free"
-    assert seen["url"].endswith("text.pollinations.ai/User%3A%20Are%20you%20online%3F")
-    assert seen["params"] == {"model": "openai", "system": "You are JARVIS."}
-
-    Client.reply = Reply(429, "Too many requests. Please wait 42 seconds", {"Retry-After": "42"})
+    provider.max_wait = 10
+    replies[:] = [busy]
     with pytest.raises(ProviderError) as info:
         provider.complete("openai", [ChatMessage("user", "hi")])
-    assert info.value.retryable and "42 seconds" in str(info.value)
-
-    Client.reply = Reply(200, "<html><body>Just a moment...</body></html>")
-    with pytest.raises(ProviderError):
-        provider.complete("openai", [ChatMessage("user", "hi")])
+    assert info.value.retryable and "44 seconds" in str(info.value)
 
 
 def test_free_ai_provider_is_configured(ctx):

@@ -31,6 +31,7 @@ final class JarvisSpeaker: NSObject, AVSpeechSynthesizerDelegate {
             if name.localizedCaseInsensitiveContains("male") { s += 8 }
             if name.localizedCaseInsensitiveContains("female") { s -= 10 }
             if v.quality == .enhanced { s += 12 }
+            if #available(iOS 16.0, macOS 13.0, *), v.quality == .premium { s += 20 }
             return s
         }
         return voices.max(by: { score($0) < score($1) })

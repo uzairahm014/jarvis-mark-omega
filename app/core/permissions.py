@@ -33,6 +33,11 @@ ALL_PERMISSIONS: dict[str, str] = {
     "message.send": "Send messages",
     "purchase": "Make purchases",
     "security.change": "Change security settings",
+    "security.key": "Save an AI key",
+    "ui.commit": "Press buttons that pay, send, delete or accept",
+    "system.power": "Shut down, restart or sleep the computer",
+    "app.update": "Update JARVIS",
+    "security.link": "Let your phone connect to this computer",
     "remote.files": "Remote file access",
     "plugin.install": "Install plugins",
     "trading.read": "Read MetaTrader 5 account, prices and positions",
@@ -44,7 +49,7 @@ ALL_PERMISSIONS: dict[str, str] = {
 
 # Deny-list: never allowed to be auto-approved by the assistant loop.
 ALWAYS_ASK = {"files.delete", "terminal.execute", "terminal.admin", "process.kill",
-              "install.software", "message.send", "purchase", "security.change",
+              "install.software", "message.send", "purchase", "security.change", "security.link", "security.key", "ui.commit", "system.power", "app.update",
               "browser.download", "system.startup", "remote.files", "plugin.install",
               "trading.trade", "trading.auto", "gestures.control", "alerts.call"}
 
@@ -103,7 +108,7 @@ class PermissionManager:
         }
         self._pending[request_id] = request
         try:
-            approved = bool(self.confirm_callback(request))
+            approved = self._ask_everywhere(request)
         except Exception:
             approved = False
         finally:
@@ -111,6 +116,41 @@ class PermissionManager:
         self.db.log_audit(permission, action, "allow-user" if approved else "deny-user", detail)
         if not approved:
             raise PermissionDenied(f"User did not approve: {action}")
+        return True
+
+    # -- approvals: answered on this computer or on the linked phone, whichever comes first ----------
+    def _ask_everywhere(self, request: dict[str, Any]) -> bool:
+        done, box = threading.Event(), {"ok": False}
+
+        def settle(ok: bool) -> None:
+            if not done.is_set():
+                box["ok"] = bool(ok)
+                done.set()
+
+        def local() -> None:
+            try:
+                settle(bool(self.confirm_callback(request)))
+            except Exception:
+                settle(False)
+
+        request["settle"] = settle
+        request["done"] = done
+        threading.Thread(target=local, daemon=True, name="confirm").start()
+        done.wait(185)
+        return box["ok"]
+
+    def pending(self) -> dict[str, str] | None:
+        """The oldest open question, in words that can be spoken on the phone."""
+        for request in list(self._pending.values()):
+            detail = str(request["detail"]).strip()
+            return {"id": request["id"], "text": request["action"] + (f": {detail[:160]}" if detail else "")}
+        return None
+
+    def answer(self, request_id: str, ok: bool) -> bool:
+        request = self._pending.get(request_id)
+        if not request or "settle" not in request or request["done"].is_set():
+            return False
+        request["settle"](ok is True)
         return True
 
     def audit(self, limit: int = 200) -> list[dict]:

@@ -35,6 +35,7 @@ def run_command(command: str, cwd: str | None = None, timeout: int = 60, permiss
         completed = subprocess.run(
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command],
             capture_output=True, text=True, timeout=timeout, cwd=workdir, errors="replace",
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except subprocess.TimeoutExpired:
         return {"ok": False, "message": f"Command timed out after {timeout}s: {command}"}

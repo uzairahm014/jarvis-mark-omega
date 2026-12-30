@@ -33,6 +33,7 @@ def _run_powershell(script: str, timeout: int = 20) -> tuple[int, str, str]:
     result = subprocess.run(
         ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script],
         capture_output=True, text=True, timeout=timeout,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     return result.returncode, result.stdout.strip(), result.stderr.strip()
 

@@ -1,7 +1,7 @@
 # J.A.R.V.I.S. MARK OMEGA — Development Status
 
-Last updated: 2026-12-29
-Version: 1.0.18
+Last updated: 2026-12-30
+Version: 1.2.0
 Platform: Windows 11 (developed and verified on the target PC: Ryzen 9 9950X3D, RTX 5070 Ti, 32 GB RAM)
 
 ## 1. Current project state
@@ -22,12 +22,38 @@ say so in the UI and in logs.
   the mini overlay, the compact window and the boot sequence were captured and reviewed. The setup
   wizard was rendered page by page (widget grab) and reviewed after the HUD restyle.
 - Setup wizard verified headlessly through all six pages to FINISH.
-- Automated test suite: **94 tests, all passing** (see section 5).
+- Automated test suite: **140 tests, all passing** (see section 5).
+- The Windows app starts in the same full-screen hologram page as the phone apps (v1.0.19):
+  PC wake-word voice, full assistant and tools, SAPI/edge speech, camera hand gestures, and app
+  launching through a QWebChannel bridge; Escape returns to the command centre.
 - Native apps for Android, iPhone/iPad and Mac (v1.0.18): standalone on-device voice, hologram,
   hand gestures and free no-key AI; compiled in CI, not yet tried on a physical phone or Mac.
 
 Data folder: `%USERPROFILE%\.jarvis_mark_omega` (config.json, secrets.json, jarvis.db, screenshots,
 tts cache, faces, models, tasks, reports).
+
+### 1.2.0: one window
+
+The command centre, setup wizard, overlay, compact window, Earth page and their settings screens were removed
+at the user's request. Older sections below still describe them; the last version that has them is commit 38604bc.
+Settings without a voice command yet are in `%USERPROFILE%\.jarvis_mark_omega\config.json`. Programs that offer no
+accessibility information (Unreal Editor, many games) cannot be operated by button name.
+
+### 1.1.0: what was really checked, and what was not
+
+| Item | Checked how |
+|---|---|
+| Hologram on the GPU, states, boot | Seen in a browser at phone size and in the real desktop window |
+| Spoken yes / no reaching the permission system | Real desktop hologram window, with the transcript injected (not a live microphone) |
+| Phone agent (tools, approvals, limits, pairing codes) | The shipped JavaScript run in Node with a fake phone |
+| Watching programs until they stop or exit | Real processes |
+| Free AI calling tools | Real service |
+| Swift and Java code for 1.1.0 | Not compiled on this PC (needs Xcode / Android SDK). The CI build must pass first |
+| Ringing, contacts, Apple model, Android phone control | Not tried on a physical phone |
+| Claude Code, Blender and Unreal tools | Written, not run end to end |
+
+Platform limits: iOS does not let any app read or control other apps, so on iPhone JARVIS opens apps, uses
+Apple Shortcuts and prepares calls and messages. JARVIS never completes a payment by itself.
 
 ## 2. Implemented features (by phase)
 

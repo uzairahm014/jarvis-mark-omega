@@ -56,7 +56,7 @@ class FakeRouter:
         return {"totals": {}, "by_provider": [], "recent": []}
 
 
-def tool_call(name, **arguments):
+def tool_call(name, /, **arguments):
     return ProviderResponse(content="", tool_calls=[ToolCall(id=f"call_{name}", name=name, arguments=arguments)],
                              provider="fake", model="fake-1")
 

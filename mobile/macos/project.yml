@@ -7,8 +7,8 @@ options:
 
 settings:
   base:
-    MARKETING_VERSION: "1.0.18"
-    CURRENT_PROJECT_VERSION: "18"
+    MARKETING_VERSION: "1.2.0"
+    CURRENT_PROJECT_VERSION: "21"
 
 targets:
   JarvisMac:
@@ -36,6 +36,7 @@ targets:
         NSLocalNetworkUsageDescription: "JARVIS connects to your own computer on your home network."
         NSMicrophoneUsageDescription: "JARVIS listens for your voice commands."
         NSSpeechRecognitionUsageDescription: "JARVIS turns your voice into commands."
+        NSContactsUsageDescription: "JARVIS looks up the people you ask it to call or message."
         NSCameraUsageDescription: "JARVIS uses the camera for hand gestures and to scan the pairing QR code."
     settings:
       base:

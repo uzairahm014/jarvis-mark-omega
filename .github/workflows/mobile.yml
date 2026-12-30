@@ -4,12 +4,18 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      apple_only:
+        description: "Build only the iPhone and Mac apps"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
 jobs:
   android:
+    if: ${{ !inputs.apple_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -134,7 +140,9 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/JarvisRemote.app Payload/
-          test -f Payload/JarvisRemote.app/web/index.html
+          for f in index.html style.css core.js holo.js agent.js brain.js; do cmp "../web/$f" "Payload/JarvisRemote.app/web/$f"; done
+          lipo -info Payload/JarvisRemote.app/JarvisRemote | grep arm64
+          plutil -p Payload/JarvisRemote.app/Info.plist | grep -E "UsageDescription|BackgroundModes|ShortVersion|MinimumOS"
           zip -qry ../JARVIS-iOS-unsigned.ipa Payload
           ls -la ../JARVIS-iOS-unsigned.ipa
 
@@ -156,6 +164,48 @@ jobs:
             gh release create "$tag" --title "J.A.R.V.I.S. MARK OMEGA $tag" --generate-notes || true
           sleep 3
           gh release upload "$tag" mobile/JARVIS-iOS-unsigned.ipa --clobber
+
+  # Proves that the iPhone app starts: runs it in the simulator and keeps a screenshot.
+  ios-launch:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare
+        run: |
+          python -m pip install --quiet pillow
+          python mobile/scripts/make_icons.py ios
+          brew install xcodegen
+          UDID=$(xcrun simctl list devices available -j | python -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][-1])")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+      - name: Build for the simulator
+        working-directory: mobile/ios
+        run: |
+          xcodegen generate
+          xcodebuild -quiet -project JarvisRemote.xcodeproj -scheme JarvisRemote -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath simbuild ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build
+      - name: Start it and take pictures
+        run: |
+          mkdir -p shots
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" mobile/ios/simbuild/Build/Products/Release-iphonesimulator/JarvisRemote.app
+          for p in microphone contacts; do xcrun simctl privacy "$UDID" grant $p com.jarvis.markomega || true; done
+          PID=$(xcrun simctl launch "$UDID" com.jarvis.markomega | awk '{print $2}')
+          sleep 6; xcrun simctl io "$UDID" screenshot shots/iphone-1.png
+          sleep 14; xcrun simctl io "$UDID" screenshot shots/iphone-2.png
+          kill -0 "$PID" && echo "The app is still running after 20 seconds."
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: launch-iphone
+          path: shots
+          retention-days: 7
 
   macos:
     runs-on: macos-15-intel
@@ -192,6 +242,39 @@ jobs:
           codesign --force --deep --sign - "$APP"
           ditto -c -k --keepParent "$APP" ../JARVIS-macOS-unsigned.zip
           ls -la ../JARVIS-macOS-unsigned.zip
+          for f in index.html style.css core.js holo.js agent.js brain.js; do cmp "../web/$f" "$APP/Contents/Resources/web/$f"; done
+          lipo -info "$APP/Contents/MacOS/JARVIS"
+          mkdir dmg && ditto "$APP" dmg/JARVIS.app && ln -s /Applications dmg/Applications
+          hdiutil create -volname JARVIS -srcfolder dmg -fs HFS+ -format UDZO -ov ../JARVIS-macOS.dmg
+          hdiutil verify ../JARVIS-macOS.dmg
+
+      # Proves that the Mac app starts from the finished disk image.
+      - name: Start the app from the disk image
+        run: |
+          mkdir -p shots
+          hdiutil attach mobile/JARVIS-macOS.dmg -nobrowse
+          codesign --verify --deep --strict "/Volumes/JARVIS/JARVIS.app"
+          open "/Volumes/JARVIS/JARVIS.app"
+          sleep 6; screencapture -x shots/mac-1.png || true
+          sleep 14; screencapture -x shots/mac-2.png || true
+          pgrep -x JARVIS && echo "The app is still running after 20 seconds."
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: launch-mac
+          path: shots
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload the disk image
+        uses: actions/upload-artifact@v4
+        with:
+          name: JARVIS-macOS-dmg
+          path: mobile/JARVIS-macOS.dmg
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Upload the macOS artifact
         uses: actions/upload-artifact@v4
@@ -210,4 +293,4 @@ jobs:
           gh release view "$tag" --json isDraft --jq .isDraft >/dev/null 2>&1 || \
             gh release create "$tag" --title "J.A.R.V.I.S. MARK OMEGA $tag" --generate-notes || true
           sleep 3
-          gh release upload "$tag" mobile/JARVIS-macOS-unsigned.zip --clobber
+          gh release upload "$tag" mobile/JARVIS-macOS-unsigned.zip mobile/JARVIS-macOS.dmg --clobber

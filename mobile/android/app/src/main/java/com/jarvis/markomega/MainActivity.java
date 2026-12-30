@@ -90,6 +90,8 @@ public class MainActivity extends AppCompatActivity {
         web.addJavascriptInterface(bridge, "JarvisNative");
         setContentView(root);
         web.loadUrl("file:///android_asset/index.html");
+        setShowWhenLockedCompat();
+        web.postDelayed(() -> sayFrom(getIntent()), 7500);      // after the loading screen
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -104,6 +106,42 @@ public class MainActivity extends AppCompatActivity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (bridge != null) bridge.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    }
+
+    private void setShowWhenLockedCompat() {
+        // Lets an answered call from JARVIS appear on the lock screen.
+        if (android.os.Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(getIntent() != null && getIntent().hasExtra("say"));
+            setTurnScreenOn(true);
+        }
+    }
+
+    /** Opened from a ringing call or a reminder: stop the ringing and say the message. */
+    private void sayFrom(Intent intent) {
+        String text = intent == null ? null : intent.getStringExtra("say");
+        PhoneTools.stopRinging(this);
+        if (text == null || bridge == null) return;
+        intent.removeExtra("say");
+        bridge.announce(text);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        sayFrom(intent);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        LinkService.appVisible = true;
+    }
+
+    @Override
+    protected void onStop() {
+        LinkService.appVisible = false;
+        super.onStop();
     }
 
     @Override

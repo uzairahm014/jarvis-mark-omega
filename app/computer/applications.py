@@ -175,12 +175,14 @@ def launch(query: str, permissions=None) -> dict[str, Any]:
     # Executable on PATH
     exe = shutil.which(q)
     if exe:
-        subprocess.Popen([exe], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.Popen([exe], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))   # the user asked to see this program
         return {"ok": True, "message": f"Started executable: {exe}", "method": "path_exe"}
 
     # Last resort: shell start (handles registered App Paths such as notepad)
     try:
-        result = subprocess.run(["cmd", "/c", "start", "", q], capture_output=True, text=True, timeout=10)
+        result = subprocess.run(["cmd", "/c", "start", "", q], capture_output=True, text=True, timeout=10,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if result.returncode == 0:
             time.sleep(1.0)
             return {"ok": True, "message": f"Asked Windows to start '{q}'.", "method": "shell"}

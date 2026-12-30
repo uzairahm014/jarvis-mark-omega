@@ -11,6 +11,7 @@ from ..ai.model_router import NoProviderError
 from ..ai.prompts.system import ASSISTANT_PERSONA, TITLE_PROMPT, build_system_prompt
 from ..ai.providers import ChatMessage, ProviderError
 from ..core.events import ACTIVITY, ASSISTANT_DELTA, ASSISTANT_MESSAGE, STATE_CHANGED, USER_MESSAGE, bus
+from . import everyday
 from .tools import ToolRegistry, run_tool_loop
 
 
@@ -149,7 +150,23 @@ class Assistant:
             first_exchange = not self.history
             self._cancel.clear()
             self.history.append(ChatMessage("user", text))
+            clear = everyday.instant(text)
+            if clear and clear[0] in self.registry.tools:
+                return self._finish_instant(*clear, source)
             return self._generate(text, source, first_exchange)
+
+    def _finish_instant(self, name: str, args: dict[str, Any], source: str) -> str:
+        """Run a completely clear request straight away, without asking an AI."""
+        result = self.registry.execute(name, args)
+        final = str(result.get("spoken") or result.get("message") or "Done, sir.")
+        self.history.append(ChatMessage("assistant", final))
+        self.memory.add_message(self.conversation_id, "assistant", final, {"source": source, "instant": name})
+        bus.emit(ASSISTANT_MESSAGE, {"role": "assistant", "content": final, "conversation_id": self.conversation_id})
+        if self.voice is not None:
+            self.voice.set_busy(False)
+        if source != "voice" or self.voice is None or not self.voice.speak(final):
+            bus.emit(STATE_CHANGED, "idle")
+        return final
 
     def _generate(self, text: str, source: str, first_exchange: bool) -> str:
         with self._lock:

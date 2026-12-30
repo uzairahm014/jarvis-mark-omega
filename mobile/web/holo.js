@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const VERSION = "1.0.18";
+const VERSION = "1.2.0";
 
 /* ---------------------------------------------------------------------
    JS <-> native bridge
@@ -44,6 +44,8 @@ window.jarvisNative = function(s){
   }
   if (m.type === 'stt'){ onStt(String(m.text || ''), !!m.final); return; }
   if (m.type === 'level'){ S.level = clamp(Number(m.v) || 0, 0, 1); return; }
+  if (m.type === 'confirm'){ confirmForBrain(m); return; }
+  if (m.type === 'announce'){ if (m.text) announce(String(m.text)); else if (askBox) askBox.done(false); return; }
   if (m.type === 'speak'){ onSpeakEvent(!!m.on); return; }
   if (m.type === 'gesture'){ onGesture(String(m.name || '')); return; }
   if (m.type === 'hand'){ S.hand = (typeof m.x === 'number') ? {x: clamp(m.x, 0, 1), y: clamp(m.y, 0, 1)} : null; return; }
@@ -72,12 +74,12 @@ const S = {
   token: LS.getItem('jarvis.token') || '',
   device: LS.getItem('jarvis.device') || defaultDevice(),
   online: false,
-  hello: {platform:'web', device:'', canListen:false, canSpeak:false, canScan:false, canGestures:false},
+  hello: {platform:'web', device:'', canListen:false, canSpeak:false, canScan:false, canGestures:false, canThink:false, canHttp:false, canRing:false, canRemind:false, canControl:false},
   listenOn: false, speaking: false, busy: false, awake: false, awakeAt: 0,
   gestures: false, hand: null, level: 0,
   hist: [],
   pcTasks: null, tasksInit: false, pcCmdId: -1,
-  pairOpen: false, typeOpen: false,
+  typeOpen: false, asking: false,
   cmdSeq: 0, speakSeq: 0,
   announcements: [], announcing: false,
   timers: []
@@ -111,11 +113,14 @@ function hear(text, hold){
    the hologram: one reactive blue circle on a blue background
    --------------------------------------------------------------------- */
 const cv = $('holo'), ctx = cv.getContext('2d');
+const GPU = typeof HoloGL !== 'undefined' && HoloGL.init($('core'));
+document.body.classList.toggle('gpu', GPU);
+let drewHand = false;
 let W = 0, H = 0, DPR = 1, CX = 0, CY = 0, UNIT = 0;
 const P = {
   t: 0, energy: .12, level: 0, boot: 0, blade: 0, bolt: 0, scan: 0, scanRot: 0,
   yaw: 0, yawBias: 0, pitch: 0, pitchBias: 0, vel: 0, zoom: 1, drag: false,
-  ripples: [], parts: []
+  ripples: [], parts: [], live: 0, think: 0, hx: 0, hy: 0, hs: 0, tint: [.05, .47, 1.]
 };
 for (let i = 0; i < 84; i++){
   P.parts.push({
@@ -171,10 +176,35 @@ function frame(ts){
   P.yawBias += ((S.hand ? (.5 - S.hand.x) * 2.3 : 0) - P.yawBias) * .05;
   P.pitchBias += ((S.hand ? (S.hand.y - .5) * 1.1 : 0) - P.pitchBias) * .05;
 
-  draw(t, dt);
+  if (GPU && HoloGL.on) drawGpu(t, dt); else draw(t, dt);
   requestAnimationFrame(frame);
 }
 
+/* colour carries the state: blue at rest, brighter cyan when listening, amber while it waits for a yes or no */
+const TINTS = {rest: [.05, .47, 1.], listen: [.04, .72, 1.], think: [.20, .42, 1.], ask: [1.7, .50, .0]};
+function drawGpu(t, dt){
+  const w = W / DPR, h = H / DPR;
+  const unit = Math.min(w, h * .72) * .285 * P.zoom, cx = w / 2, cy = h * .46;
+  const lvl = (S.listenOn || S.awake) ? clamp(P.level * 1.5, 0, 1) : 0;
+  const ease = Math.min(1, dt * 11);
+  P.live += (clamp(lvl * (S.awake ? 1 : .55) + (S.speaking ? speakEnv(t) : 0), 0, 1) - P.live) * ease;
+  P.think += ((S.busy && !S.speaking ? 1 : 0) - P.think) * Math.min(1, dt * 3);
+  const want = S.asking ? TINTS.ask : (S.busy && !S.speaking) ? TINTS.think : S.awake ? TINTS.listen : TINTS.rest;
+  for (let i = 0; i < 3; i++) P.tint[i] += (want[i] - P.tint[i]) * Math.min(1, dt * 4);
+  if (S.hand){
+    P.hx += ((S.hand.x * w - cx) / unit - P.hx) * ease; P.hy += ((cy - S.hand.y * h) / unit - P.hy) * ease;
+  }
+  P.hs += ((S.hand && S.gestures ? 1 : 0) - P.hs) * Math.min(1, dt * 5);
+  const rip = new Float32Array(8);
+  for (let i = P.ripples.length - 1; i >= 0; i--){ P.ripples[i].p += dt * .85; if (P.ripples[i].p >= 1) P.ripples.splice(i, 1); }
+  P.ripples.slice(-4).forEach((r, i) => { rip[i * 2] = r.p; rip[i * 2 + 1] = r.s; });
+  HoloGL.draw({w, h, dpr: DPR, cx, cy, unit, t, energy: P.energy, live: P.live, think: P.think,
+    boot: S.booted ? 1 : P.boot, scan: P.scan, yaw: P.yaw + P.yawBias, pitch: clamp(P.pitch + P.pitchBias, -.85, .85),
+    hand: [P.hx, P.hy, P.hs], rip, tint: P.tint}, dt);
+  if (S.hand && S.gestures || drewHand){ ctx.clearRect(0, 0, W, H); drawHand(); drewHand = !!(S.hand && S.gestures); }
+}
+
+/* 2D version, only for devices without WebGL2 */
 function draw(t, dt){
   ctx.clearRect(0, 0, W, H);
   if (!W || !H) return;
@@ -457,8 +487,11 @@ function draw(t, dt){
   }
 
   ctx.restore();
+  drawHand();
+}
 
-  /* hand-tracking reticle (camera gestures) */
+/* hand-tracking reticle (camera gestures) */
+function drawHand(){
   if (S.hand && S.gestures){
     const hx = S.hand.x * W, hy = S.hand.y * H;
     const rs = 26 * DPR;
@@ -492,7 +525,7 @@ function pinchDist(){ const p = [...pointers.values()]; return Math.hypot(p[0].x
 function cancelLong(){ clearTimeout(longTimer); longTimer = 0; }
 
 cv.addEventListener('pointerdown', ev => {
-  if (S.pairOpen || S.typeOpen) return;
+  if (S.typeOpen) return;
   try { cv.setPointerCapture(ev.pointerId); } catch(e){}
   pointers.set(ev.pointerId, {x: ev.clientX, y: ev.clientY});
   if (pointers.size === 1){
@@ -527,7 +560,7 @@ function pointerUp(ev){
   pointers.delete(ev.pointerId);
   if (pointers.size === 0){ P.drag = false; cancelLong(); }
   if (pointers.size < 2) pinchD = 0;
-  if (downInfo && ev.type === 'pointerup' && !movedFar && !S.pairOpen && !S.typeOpen){
+  if (downInfo && ev.type === 'pointerup' && !movedFar && !S.typeOpen){
     const dt = performance.now() - downInfo.t;
     const dx = ev.clientX - downInfo.x, dy = ev.clientY - downInfo.y;
     if (dt < 420 && Math.hypot(dx, dy) < 14){
@@ -554,8 +587,8 @@ function tapTalk(){
   if (!S.booted) return;
   if (S.speaking){ silenceAll(); return; }
   if (!S.listenOn){
-    // speech input is off or unavailable: open the minimal typing fallback
-    if (NATIVE) openType();
+    // no speech input at all: typing; otherwise a tap turns the microphone back on
+    if (!S.hello.canListen) openType(); else enableListen(true);
     return;
   }
   S.awake = true; S.awakeAt = performance.now();
@@ -571,6 +604,8 @@ function doScan(){
 }
 function silenceAll(){
   S.cmdSeq++;
+  if (askBox) askBox.done(false);
+  if (promptBox) promptBox.done(null);
   if (S.busy){ S.busy = false; if (!S.speaking && S.phase === 'thinking') S.phase = 'idle'; }
   stopSpeak();
   ripple(.5);

@@ -129,6 +129,11 @@ class ChatRequest(BaseModel):
     source: str = "remote"
 
 
+class ConfirmRequest(BaseModel):
+    id: str
+    ok: bool = False
+
+
 class ControlRequest(BaseModel):
     action: str
     value: str = ""
@@ -156,6 +161,7 @@ class RemoteServer:
         self.permissions = services["permissions"]
         self.pairing_code = f"{secrets.randbelow(1000000):06d}"
         self.pairing_expires = time.time() + 600
+        self._wrong_codes = 0
         self._server = None
         self._thread: threading.Thread | None = None
         self.app = self._build_app()
@@ -167,7 +173,7 @@ class RemoteServer:
         self._phone_lock = threading.Lock()
 
     PHONE_ONLINE_SECONDS = 20
-    PHONE_COMMANDS = ("say", "notify", "vibrate", "open_url", "open_app", "dial", "sms", "flashlight", "timer")
+    PHONE_COMMANDS = ("say", "call", "notify", "vibrate", "open_url", "open_app", "dial", "sms", "flashlight", "timer")
 
     def push_phone_command(self, cmd: str, **args: Any) -> dict[str, Any]:
         """Queue a real action for the paired phone app (speak, notify, open, call, torch...)."""
@@ -199,6 +205,7 @@ class RemoteServer:
     def rotate_pairing_code(self) -> str:
         self.pairing_code = f"{secrets.randbelow(1000000):06d}"
         self.pairing_expires = time.time() + 600
+        self._wrong_codes = 0
         return self.pairing_code
 
     @property
@@ -305,12 +312,28 @@ class RemoteServer:
             return Response(content=SW_JS, media_type="application/javascript",
                             headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
 
+        @app.get("/api/hello")
+        def hello():
+            """Lets the phone recognise this computer on the network. Gives away nothing but its name."""
+            return {"app": "jarvis", "name": socket.gethostname()[:40]}
+
+        @app.post("/api/confirm")
+        def confirm(body: ConfirmRequest, device=Depends(self._auth)):
+            taken = self.permissions.answer(body.id, body.ok)
+            self._log(device["name"], "confirm-" + ("yes" if body.ok else "no"), body.id)
+            return {"ok": taken}
+
         @app.post("/api/pair")
         def pair(body: PairRequest):
             if time.time() > self.pairing_expires:
                 raise HTTPException(status_code=403, detail="Pairing code expired. Generate a new code on the PC.")
             if not secrets.compare_digest(body.code.strip(), self.pairing_code):
                 self._log(body.name[:40], "pair-failed", "")
+                self._wrong_codes += 1
+                if self._wrong_codes >= 5:      # stop guessing: this code is dead, a new one must be asked for
+                    self.rotate_pairing_code()
+                    self.pairing_expires = 0
+                    raise HTTPException(status_code=403, detail="Too many tries. Ask the computer for a new code.")
                 raise HTTPException(status_code=403, detail="Wrong pairing code.")
             token = secrets.token_urlsafe(32)
             now = time.time()
@@ -339,6 +362,7 @@ class RemoteServer:
                 "ai": ai, "gaming_mode": sample.get("gaming_mode", False),
                 "voice_enabled": bool(services["settings"].get("voice.enabled", False)),
                 "tasks": [{"id": t["id"], "title": t["title"], "status": t["status"], "progress": t["progress"]} for t in tasks],
+                "confirm": self.permissions.pending(),
                 "time": time.time(),
             }
 

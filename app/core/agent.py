@@ -69,6 +69,9 @@ class AgentEngine:
         if task:
             bus.emit(TASK_UPDATED, task)
             if fields.get("status") in ("completed", "failed", "cancelled"):
+                if fields["status"] != "cancelled" and hasattr(self.registry, "ring_phone"):
+                    outcome = "is complete" if fields["status"] == "completed" else "has failed"
+                    self.registry.ring_phone(f"Sir, your task {outcome}: {task.get('title', '')}.")
                 try:  # optional phone call when call alerts are set up
                     from .phone_call import task_done_call
                     task_done_call(self.settings, task.get("title", ""), fields["status"])

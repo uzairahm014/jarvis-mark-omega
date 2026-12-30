@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import subprocess
 import tempfile
@@ -46,7 +47,7 @@ class SpeechSynthesizer:
         )
         try:
             result = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
-                                    capture_output=True, text=True, timeout=20)
+                                    capture_output=True, text=True, timeout=20, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             voices = []
             for line in result.stdout.splitlines():
                 parts = line.strip().split("|")
@@ -97,8 +98,11 @@ class SpeechSynthesizer:
                 else:
                     return {"ok": False, "message": "No TTS engine available. Install edge-tts (pip install edge-tts) or use Windows SAPI voices."}
             else:
-                edge_voice = voice if voice and not self._is_sapi_voice(voice) else self._default_edge_voice()
-                result = self._edge_synthesize(text, edge_voice, rate)
+                from .character import DEFAULT, VOICES
+                name, pitch, pace, strength = VOICES.get(self.settings.get("voice.character", DEFAULT), VOICES[DEFAULT])
+                if voice and not self._is_sapi_voice(voice):
+                    name = voice
+                result = self._edge_synthesize(text, name, rate * 10 + pace, pitch, strength)
                 if result.get("ok"):
                     return result
                 # Fall back to SAPI.
@@ -110,16 +114,14 @@ class SpeechSynthesizer:
     def _is_sapi_voice(self, voice: str) -> bool:
         return any(v["name"].lower() == voice.lower() for v in self.sapi_voices())
 
-    def _default_edge_voice(self) -> str:
-        return "en-GB-RyanNeural"
-
-    def _edge_synthesize(self, text: str, voice: str, rate: int) -> dict[str, Any]:
+    def _edge_synthesize(self, text: str, voice: str, rate: int, pitch: str = "+0Hz", strength: float = 0.0) -> dict[str, Any]:
         try:
             import edge_tts
             out = self.cache_dir / "speech_edge.mp3"
-            rate_str = f"{max(-50, min(100, rate * 10)):+d}%"
+            out.unlink(missing_ok=True)      # never play an older sentence after a failure
+            rate_str = f"{max(-50, min(100, rate)):+d}%"
             async def _run():
-                communicate = edge_tts.Communicate(text, voice, rate=rate_str)
+                communicate = edge_tts.Communicate(text, voice, rate=rate_str, pitch=pitch)
                 await communicate.save(str(out))
             error: list[BaseException] = []
 
@@ -135,6 +137,13 @@ class SpeechSynthesizer:
             if error:
                 return {"ok": False, "message": f"edge-tts failed: {error[0]}"}
             if out.exists() and out.stat().st_size > 500:
+                if strength > 0:
+                    from .character import render
+                    try:      # a finished WAV; the plain voice is still better than silence
+                        path = render(out, self.cache_dir / "speech_jarvis.wav", strength)
+                        return {"ok": True, "path": str(path), "engine": "sapi", "voice": voice, "message": "ok"}
+                    except Exception as exc:
+                        logging.getLogger("jarvis.voice").warning("Voice shaping failed: %s", exc)
                 return {"ok": True, "path": str(out), "engine": "edge", "voice": voice, "message": "ok"}
             return {"ok": False, "message": "edge-tts produced no audio (check the internet connection)."}
         except Exception as exc:
@@ -168,7 +177,7 @@ class SpeechSynthesizer:
         try:
             result = subprocess.run(
                 ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(script_path)],
-                capture_output=True, text=True, timeout=60,
+                capture_output=True, text=True, timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
         except Exception as exc:
             return {"ok": False, "message": f"SAPI synthesis failed: {exc}"}

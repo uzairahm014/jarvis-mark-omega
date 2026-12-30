@@ -98,6 +98,10 @@ class VoiceService(QObject):
         if busy:
             self._followup_until = 0.0
 
+    def open_followup(self, seconds: float) -> None:
+        """Accept the next sentence without the wake word, for example a yes or no."""
+        self._followup_until = time.time() + seconds
+
     # -- push to talk ------------------------------------------------
     def ptt_down(self) -> None:
         self._ptt_active = True

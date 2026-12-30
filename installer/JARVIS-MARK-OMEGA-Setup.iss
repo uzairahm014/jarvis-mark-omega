@@ -6,7 +6,10 @@
 
 #define MyAppName "J.A.R.V.I.S. MARK OMEGA"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.18"
+  #define MyAppVersion "1.2.0"
+#endif
+#ifndef SourceRoot
+  #define SourceRoot "..\dist\JARVIS-MARK-OMEGA"
 #endif
 #define MyAppExeName "JARVIS-MARK-OMEGA.exe"
 #define MyAppPublisher "JARVIS MARK OMEGA"
@@ -29,6 +32,8 @@ OutputDir=Output
 OutputBaseFilename=JARVIS-MARK-OMEGA-Setup
 Compression=lzma2
 SolidCompression=yes
+LZMAUseSeparateProcess=yes
+LZMANumBlockThreads=6
 WizardStyle=modern
 ArchitecturesInstallIn64BitMode=x64compatible
 UninstallDisplayName={#MyAppName}
@@ -41,7 +46,7 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 Name: "startup"; Description: "Start JARVIS when I sign in to Windows"; GroupDescription: "Startup:"; Flags: unchecked
 
 [Files]
-Source: "..\dist\JARVIS-MARK-OMEGA\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceRoot}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"

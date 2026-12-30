@@ -2,6 +2,50 @@
 
 All notable changes to J.A.R.V.I.S. MARK OMEGA.
 
+## 1.2.0 — 2026-12-30
+
+- The old command centre is removed. The hologram is the only window; closing it quits JARVIS and opens nothing.
+  "Hide yourself" keeps JARVIS listening in the tray.
+- Fixed the faint window that flashed on and off: the graphics card is read inside the app, and no helper program
+  opens a window.
+- Fixed the lag: main-thread stalls over 20 ms went from 87 to 0 in the same test. The hologram looks the same.
+- New JARVIS voice: a British neural voice with its own sound shaping. Four voices, changed by saying
+  "change your voice".
+- Clear requests answer at once without AI: weather, news, briefing, music, volume, reminders, windows, power.
+- New: reads and operates other Windows programs by button name, arranges windows, plays YouTube, shuts down or
+  restarts, saves a copied AI key, updates itself.
+
+## 1.1.0 — 2026-12-30
+
+- New hologram: one GPU-drawn energy sphere on blue, with rings, particles and a voice corona. It turns
+  amber while JARVIS waits for a yes or no. Pairing forms and approval pop-ups are gone.
+- The phone thinks and acts by itself: on-device agent with web search, page reading, files (CSV, reports,
+  small games), contacts, calls, messages, reminders and memory. Apple Intelligence devices also use the
+  built-in model. The computer is optional.
+- Free AI now calls real tools on phone and PC (limit of the service: one reply every 45 seconds).
+- "Call me when it is done": watches programs and background tasks, then rings the phone.
+- New PC tools: browser history search, Claude Code builds, Blender scripts, Unreal Editor scripts.
+- Link the computer by voice: "link my phone" on the PC, "link my computer" on the phone, then say the code.
+- Approve or refuse PC actions by voice or thumb, on the PC or on the phone.
+- Android: optional phone control in other apps (Accessibility service).
+- Fixed: commands ran twice in hologram mode; "call me when..." was treated as a phone number; offline
+  local AI servers slowed every request; pairing codes now expire after five wrong tries.
+
+## 1.0.19 — 2026-12-29
+
+### The PC app now opens in the full-screen hologram
+- The Windows app starts in the same local hologram page as the phone apps: loading screen, then
+  one blue hologram on a blue background, with no other controls. **Escape** (or Ctrl+Shift+J)
+  returns to the command centre; the **HOLOGRAM** header button and the tray menu reopen it.
+  Set `JARVIS_COMMAND_CENTRE=1` or `ui.start_in_hologram: false` to start in the command centre.
+- The page is wired to the PC, not to a remote server: wake-word speech through the PC
+  microphone, the full assistant and all 65 tools through a new `ask` bridge command, Windows
+  SAPI / edge-tts speech, live camera hand gestures (open palm, fist, pinch, point, swipe,
+  thumbs) sent to the hologram, and app launching by voice. The free AI connector stays as the
+  fallback.
+- The old command centre is unchanged and still available. The phone and Mac apps carry the same
+  page update (1.0.19).
+
 ## 1.0.18 — 2026-12-29
 
 ### Native phone apps (on-device voice, hologram and hand gestures), Mac app, free AI

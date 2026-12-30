@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<canvas id="core"></canvas>
 <canvas id="holo" aria-label="JARVIS hologram"></canvas>
 
 <div id="hear"></div>
@@ -30,22 +31,6 @@
   </div>
 </div>
 
-<!-- one-time pairing (opened by voice: "pair my PC") -->
-<div id="pair" class="ov hidden">
-  <div class="card">
-    <div class="k">LINK TO YOUR COMPUTER</div>
-    <p>On the PC open JARVIS, then <b>Settings &rarr; Remote Access</b> and press <b>SAVE &amp; START</b>. Type the phone link and the 6-digit code shown there, or scan its QR code.</p>
-    <input id="pUrl" inputmode="url" placeholder="http://192.168.1.20:8765" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <input id="pCode" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code">
-    <div class="err" id="pErr"></div>
-    <div class="row">
-      <button id="pGo" class="b1">PAIR</button>
-      <button id="pScan" class="b2">SCAN QR</button>
-      <button id="pCancel" class="b2">CANCEL</button>
-    </div>
-  </div>
-</div>
-
 <!-- typing fallback (used when speech input is not available) -->
 <div id="typebar" class="ov hidden">
   <div class="typewrap">
@@ -54,7 +39,9 @@
   </div>
 </div>
 
+<script src="core.js"></script>
 <script src="holo.js"></script>
+<script src="agent.js"></script>
 <script src="brain.js"></script>
 </body>
 </html>

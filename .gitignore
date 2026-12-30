@@ -34,3 +34,4 @@ mobile/macos/JarvisMac.xcodeproj/
 mobile/macos/build/
 *.ipa
 *.apk
+release/

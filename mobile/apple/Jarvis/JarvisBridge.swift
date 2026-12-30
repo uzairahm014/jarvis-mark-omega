@@ -15,6 +15,9 @@ final class JarvisBridge: NSObject {
     private let speaker = JarvisSpeaker()
     private let listener = JarvisListener()
     private let camera = JarvisCamera()
+    #if os(iOS)
+    private let caller = JarvisCaller()
+    #endif
     private var wantListen = false
     private var speaking = false
     private var speakGen = 0
@@ -31,6 +34,12 @@ final class JarvisBridge: NSObject {
         camera.onHand = { [weak self] x, y in self?.emit(["type": "hand", "x": x, "y": y]) }
         camera.onHandLost = { [weak self] in self?.emit(["type": "hand"]) }
         camera.onError = { [weak self] msg in self?.emit(["type": "gestureError", "error": msg]) }
+        #if os(iOS)
+        caller.onBusy = { [weak self] busy in
+            guard let self = self, self.wantListen else { return }
+            if busy { self.listener.stopForSpeech() } else { self.listener.resumeAfterSpeech() }
+        }
+        #endif
     }
 
     /* ---------------- native -> JS ---------------- */
@@ -82,8 +91,26 @@ final class JarvisBridge: NSObject {
         case "volume": onVolume(id, m["action"] as? String ?? "up")
         case "scanQr": onScan(id)
         case "gestures": onGestures(id, m["on"] as? Bool ?? false)
+        case "http": JarvisNative.http(m["url"] as? String ?? "", max: m["max"] as? Int ?? 300_000, done: answer(id))
+        case "contact": JarvisNative.contact(m["name"] as? String ?? "", done: answer(id))
+        case "saveFile": JarvisNative.save(m["name"] as? String ?? "", m["content"] as? String ?? "", done: answer(id))
+        case "remind": JarvisNative.remind(m["text"] as? String ?? "", seconds: (m["seconds"] as? NSNumber)?.doubleValue ?? 60, done: answer(id))
+        case "localAsk": JarvisNative.ask(system: m["system"] as? String ?? "", prompt: m["prompt"] as? String ?? "", done: answer(id))
+        case "lanIp":
+            if let ip = JarvisNative.lanAddress() { reply(id, true, ["ip": ip]) } else { reply(id, false, nil, "Connect to your home Wi-Fi first, sir.") }
+        #if os(iOS)
+        case "watch":
+            caller.link(base: m["base"] as? String ?? "", token: m["token"] as? String ?? "", after: m["after"] as? Int ?? -1)
+            reply(id, true)
+        case "ring":
+            caller.ring(m["text"] as? String ?? "", id: m["callId"] as? Int) { [weak self] ok, err in self?.reply(id, ok, nil, err) }
+        #endif
         default: reply(id, false, nil, "Unknown command: \(cmd)")
         }
+    }
+
+    private func answer(_ id: Int64) -> JarvisNative.Done {
+        return { [weak self] ok, data, error in self?.reply(id, ok, data, error) }
     }
 
     private func onHello(_ id: Int64) {
@@ -96,6 +123,11 @@ final class JarvisBridge: NSObject {
         #endif
         let version = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? ""
         let hasCamera = JarvisCamera.hasCamera
+        #if os(iOS)
+        let canRing = true
+        #else
+        let canRing = false
+        #endif
         reply(id, true, [
             "platform": platform,
             "device": device,
@@ -103,6 +135,10 @@ final class JarvisBridge: NSObject {
             "canSpeak": true,
             "canScan": hasCamera,
             "canGestures": hasCamera,
+            "canHttp": true,
+            "canRemind": true,
+            "canRing": canRing,
+            "canThink": JarvisNative.canThink,
             "version": version
         ])
     }

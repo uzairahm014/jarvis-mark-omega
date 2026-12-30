@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="control_description">Lets JARVIS read the screen and tap, type and scroll in other apps when you ask it to. It never reads password fields, and it asks you before it pays, sends or deletes anything.</string>
+</resources>

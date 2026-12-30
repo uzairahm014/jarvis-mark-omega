@@ -11,7 +11,7 @@ from .automation.routines import RoutineScheduler
 from .config.settings import Settings, get_settings
 from .core.agent import AgentEngine
 from .core.assistant import Assistant
-from .core.events import NOTIFY, SYSTEM_ALERT, bus
+from .core.events import bus
 from .core.permissions import PermissionManager
 from .core.tools import ToolRegistry
 from .memory.database import Database
@@ -125,17 +125,6 @@ class JarvisContext:
 
     # -- events ------------------------------------------------------
     def _wire_events(self) -> None:
-        def on_notify(payload: Any) -> None:
-            if self.settings.get("monitoring.gaming_mode", False):
-                return
-            if not self.settings.get("app.desktop_notifications", True):
-                return
-            if isinstance(payload, dict) and payload.get("message"):
-                from .computer import system
-                system.notify(str(payload.get("title", "JARVIS")), str(payload["message"]), self.permissions)
-
-        self._unsubscribers.append(bus.on(NOTIFY, on_notify))
-
         def on_camera_start(_payload: Any = None) -> None:
             try:
                 self.permissions.check("webcam", "Turn on camera", "camera.start")

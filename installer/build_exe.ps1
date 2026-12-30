@@ -33,14 +33,15 @@ if (-not $python) {
 & $python -m pip install --quiet "pyinstaller>=6.6"
 if ($LASTEXITCODE -ne 0) { Write-Host "Could not install PyInstaller." -ForegroundColor Red; exit 1 }
 
-$assets = Join-Path $ProjectRoot "app\ui\assets"
 $examples = Join-Path $ProjectRoot "plugins_examples"
+$web = Join-Path $ProjectRoot "mobile\web"
 
 $argsList = @(
     "--noconfirm", "--clean", "--windowed",
     "--name", "JARVIS-MARK-OMEGA",
-    "--add-data", "$assets;app/ui/assets",
     "--add-data", "$examples;plugins_examples",
+    "--add-data", "$web;mobile/web",
+    "--hidden-import", "PySide6.QtWebChannel",
     "--collect-all", "uvicorn",
     "--collect-all", "qrcode",
     "--collect-all", "MetaTrader5",

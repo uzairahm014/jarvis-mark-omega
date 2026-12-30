@@ -181,11 +181,84 @@ public class Bridge {
                 case "volume": onVolume(id, m.optString("action", "up")); break;
                 case "scanQr": onScanQr(id); break;
                 case "gestures": onGestures(id, m.optBoolean("on", false)); break;
+                case "http": work(id, () -> new JSONObject().put("body", PhoneTools.http(m.optString("url"), m.optInt("max", 300000)))); break;
+                case "lanIp": work(id, () -> new JSONObject().put("ip", PhoneTools.lanAddress())); break;
+                case "saveFile": work(id, () -> say(PhoneTools.save(act, m.optString("name"), m.optString("content")))); break;
+                case "contact":
+                    allowed(id, Manifest.permission.READ_CONTACTS, "I need access to your contacts for that, sir.",
+                            () -> work(id, () -> PhoneTools.contact(act, m.optString("name"))));
+                    break;
+                case "remind":
+                    notifying(id, () -> work(id, () -> say(PhoneTools.remind(act, m.optString("text"), m.optLong("seconds", 60)))));
+                    break;
+                case "ring":
+                    if (LinkService.first(act, m.optLong("callId"))) PhoneTools.ring(act, m.optString("text"));
+                    reply(id, true, null, null);
+                    break;
+                case "watch":
+                    if (m.optString("base").isEmpty() || m.optLong("after", -1) < 0) LinkService.forgetRung(act);
+                    if (m.optString("base").isEmpty()) {
+                        LinkService.link(act, "", "", -1);
+                        reply(id, true, null, null);
+                    } else {
+                        notifying(id, () -> {
+                            LinkService.link(act, m.optString("base"), m.optString("token"), m.optLong("after", -1));
+                            reply(id, true, null, null);
+                        });
+                    }
+                    break;
+                case "screenRead": screen(id, s -> s.read()); break;
+                case "screenAct": screen(id, s -> s.act(m.optString("action"), m.optString("text"))); break;
+                case "allowControl":
+                    act.startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                    reply(id, true, null, null);
+                    break;
                 default: reply(id, false, null, "Unknown command: " + cmd);
             }
         } catch (Throwable t) {
             reply(id, false, null, "Native error: " + t.getMessage());
         }
+    }
+
+    void announce(String text) {
+        emitEvent("announce", "text", text);
+    }
+
+    private interface Job { JSONObject run() throws Exception; }
+    private interface ScreenJob { String run(ControlService s) throws Exception; }
+
+    private static JSONObject say(String message) throws Exception {
+        return new JSONObject().put("message", message);
+    }
+
+    /** Runs slow work off the main thread and reports the result or the reason it failed. */
+    private void work(long id, Job job) {
+        new Thread(() -> {
+            try {
+                reply(id, true, job.run(), null);
+            } catch (Throwable t) {
+                reply(id, false, null, t.getMessage() == null ? "That did not work, sir." : t.getMessage());
+            }
+        }, "jarvis-tool").start();
+    }
+
+    private void screen(long id, ScreenJob job) {
+        ControlService s = ControlService.active;
+        if (s == null) {
+            reply(id, false, null, "Phone control is off. Say: allow phone control.");
+            return;
+        }
+        work(id, () -> say(job.run(s)));
+    }
+
+    private void allowed(long id, String permission, String why, Runnable go) {
+        if (has(permission)) go.run();
+        else requestPerms(new String[]{permission}, go, () -> reply(id, false, null, why));
+    }
+
+    private void notifying(long id, Runnable go) {
+        if (Build.VERSION.SDK_INT < 33) go.run();
+        else allowed(id, "android.permission.POST_NOTIFICATIONS", "I need permission for notifications to alert you, sir.", go);
     }
 
     private void onHello(long id) {
@@ -199,6 +272,10 @@ public class Bridge {
             d.put("canSpeak", tts != null);
             d.put("canScan", true);
             d.put("canGestures", true);
+            d.put("canHttp", true);
+            d.put("canRemind", true);
+            d.put("canRing", true);
+            d.put("canControl", ControlService.active != null);
             d.put("version", appVersion());
             reply(id, true, d, null);
         } catch (Throwable t) {

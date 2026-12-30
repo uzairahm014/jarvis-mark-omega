@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import time
 from typing import Any, Iterator
 
 import httpx
@@ -15,6 +16,36 @@ class OpenAICompatProvider(BaseProvider):
     def __init__(self, name: str, config: dict[str, Any], api_key: str = "", timeout: float = 90.0):
         super().__init__(name, config, api_key, timeout)
         self.base_url = str(config.get("base_url", "")).rstrip("/")
+        self._probed_at = float("-inf")
+        self._local_models: list[str] = []
+
+    @property
+    def is_local(self) -> bool:
+        return not self.needs_key and any(h in self.base_url for h in ("127.0.0.1", "localhost"))
+
+    def available(self) -> bool:
+        """A local server is ready only when it answers with a model list (checked every 20 seconds)."""
+        if not self.is_local:
+            return super().available()
+        if time.monotonic() - self._probed_at > 20:
+            self._probed_at = time.monotonic()
+            try:
+                resp = httpx.get(self._url("/models"), timeout=httpx.Timeout(1.5, connect=0.25))
+                self._local_models = [str(m["id"]) for m in resp.json().get("data", [])] if resp.status_code == 200 else []
+            except Exception:
+                self._local_models = []
+        return bool(self._local_models)
+
+    def _installed(self, model: str) -> str:
+        """The wanted model, or the best tool-calling one that is installed."""
+        have = self._local_models
+        if not have or model in have or f"{model}:latest" in have:
+            return model
+        for family in ("gpt-oss", "qwen3", "qwen", "llama3", "mistral"):
+            for name in have:
+                if family in name.lower():
+                    return name
+        return have[0]
 
     def _headers(self) -> dict[str, str]:
         headers = {"Content-Type": "application/json"}
@@ -48,7 +79,7 @@ class OpenAICompatProvider(BaseProvider):
     def _payload(self, model: str, messages: list[ChatMessage], tools: list[dict] | None,
                  temperature: float, max_tokens: int, stream: bool) -> dict[str, Any]:
         payload: dict[str, Any] = {
-            "model": model or self.default_model,
+            "model": self._installed(model or self.default_model),
             "messages": openai_messages(messages),
             "temperature": temperature,
             "max_tokens": max_tokens,

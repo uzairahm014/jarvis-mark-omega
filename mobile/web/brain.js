@@ -82,7 +82,14 @@ async function sayText(text, opts){
 
 function onStt(text, isFinal){
   text = String(text || '').trim();
-  if (!text || S.pairOpen || S.typeOpen || !S.booted) return;
+  if (!text || S.typeOpen || !S.booted) return;
+  if (answerSpeech(text, isFinal)) return;
+  if (promptBox){
+    hear(text.toUpperCase(), 0);
+    const v = isFinal ? promptBox.accept(text) : null;
+    if (v) promptBox.done(v); else if (isFinal && /\b(cancel|never ?mind|stop)\b/i.test(text)) promptBox.done(null);
+    return;
+  }
   const w = stripWake(text);
   if (w.hasWake){
     if (S.speaking){ stopSpeak(); }
@@ -139,7 +146,7 @@ function webListen(on){
   S.listenOn = !!on;
   if (!on) return;
   const start = () => {
-    if (!S.listenOn || S.pairOpen || S.typeOpen) return;
+    if (!S.listenOn || S.typeOpen) return;
     try{
       const r = new SR();
       webRec = r; r.lang = 'en-US'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
@@ -166,10 +173,9 @@ function webListen(on){
    local phone commands (work without the computer)
    --------------------------------------------------------------------- */
 function helpText(){
-  return 'Say Jarvis, then ask anything. On the phone: open an app, call or text a number, run a shortcut, ' +
-         'set a timer, torch, battery, volume, hand gestures on or off, pair my PC. ' +
-         'With your computer linked I can list and run tasks, open apps, research, write files, reports and code, ' +
-         'trade on MetaTrader, drive Blender or Unreal Engine, and more.';
+  return 'Ask me for anything, sir. I can search and read the web, write reports, tables and small games, remember people and preferences, ' +
+         'call, message, remind you and open your apps. ' +
+         (S.token ? 'Your computer is linked, so I can also run its programs, watch your renders and ring you when they finish.' : 'Say link my computer and I can run that too.');
 }
 
 async function localIntent(text){
@@ -181,22 +187,24 @@ async function localIntent(text){
   if (/^(help|what can you do|what are you capable of|what can i say|commands)$/.test(l) || /what can you do/.test(l)){
     await sayText(helpText()); return true;
   }
-  if (/^(pair|pair my pc|pair my computer|pair device|pair this phone|connect|connect to my pc|connect to my computer|link my pc|settings|setup|set up)$/.test(l)
-      || /\b(pair|connect|link)\b.*\b(pc|computer)\b/.test(l)){
-    openPair(); return true;
+  if (/^(pair|connect|link|settings|set ?up)$/.test(l) || /^(?:please )?(pair|connect|link)\b.*\b(pc|computer|laptop|mac)\b/.test(l)){
+    if (S.hello.canAsk) return false;                  // this is the computer: its own brain starts phone linking
+    await linkComputer(); return true;
   }
-  if (/\b(scan|read)\b.*\b(qr|code)\b/.test(l)){
-    if (S.hello.canScan){ await sayText('Point the camera at the code on your computer, sir.'); ncall('scanQr'); }
-    else { openPair(); hear('ENTER THE CODE MANUALLY', 3000); await sayText('Scanning is not available here, sir. Type the link and code from your computer.'); }
-    return true;
+  if (/\b(scan|read)\b.*\b(qr|code)\b/.test(l) && S.hello.canScan){
+    await sayText('Point the camera at the code on your computer, sir.'); ncall('scanQr'); return true;
   }
   if (/^(forget my pc|forget my computer|forget the pc|disconnect|unpair)$/.test(l)){
     if (S.token || S.base){
       S.token = ''; S.base = ''; S.online = false; S.tasksInit = false; S.pcTasks = null;
-      LS.removeItem('jarvis.token'); LS.removeItem('jarvis.base');
+      LS.removeItem('jarvis.token'); LS.removeItem('jarvis.base'); shareLink();
       await sayText('Disconnected from your computer, sir.');
     } else await sayText('There is nothing to disconnect, sir.');
     return true;
+  }
+  if (S.hello.platform === 'android' && /^(allow|enable|turn on|activate) (phone|screen|app) control$/.test(l)){
+    await sayText('Turn on JARVIS phone control in the list, sir, then come back.');
+    await ncall('allowControl'); return true;
   }
   if (/\bgestures?\b/.test(l)){
     const off = /\b(off|stop|disable|turn off|no)\b/.test(l);
@@ -217,12 +225,12 @@ async function localIntent(text){
     } else await sayText('I could not read the battery, sir.');
     return true;
   }
-  const tm = l.match(/\b(?:set (?:a )?timer(?: for)?|timer|remind me in)\s+(\d+(?:\.\d+)?)\s*(seconds?|secs?|s|minutes?|mins?|m|hours?|h|hrs?)\b/);
+  const tm = l.match(/\b(?:set (?:a )?timer(?: for)?|timer)\s+(\d+(?:\.\d+)?)\s*(seconds?|secs?|s|minutes?|mins?|m|hours?|h|hrs?)\b/);
   if (tm){
     const n = parseFloat(tm[1]);
     const unit = tm[2][0] === 'h' ? 3600 : (tm[2][0] === 'm' ? 60 : 1);
     const secs = Math.max(1, Math.round(n * unit));
-    setLocalTimer(secs);
+    if (NATIVE && S.hello.canRemind) await ncall('remind', {text: 'Sir, your timer is done.', seconds: secs}, 6000); else setLocalTimer(secs);
     const nice = secs >= 3600 ? (secs / 3600) + (secs >= 7200 ? ' hours' : ' hour') : secs >= 60 ? (secs / 60) + (secs >= 120 ? ' minutes' : ' minute') : secs + (secs === 1 ? ' second' : ' seconds');
     await sayText('Timer set for ' + nice + ', sir.'); return true;
   }
@@ -234,39 +242,18 @@ async function localIntent(text){
     else await sayText(r.error || 'I could not switch the torch, sir.');
     return true;
   }
-  if (/^(volume|sound)\b/.test(l) || /^(mute|unmute)$/.test(l)){
+  if (!S.hello.canAsk && /^(volume|sound)\b/.test(l) || !S.hello.canAsk && /^(mute|unmute)$/.test(l)){
     const act = /unmute/.test(l) ? 'unmute' : /\bmute\b/.test(l) ? 'mute' : /\b(down|lower)\b/.test(l) ? 'down' : 'up';
     if (!NATIVE){ await sayText('Volume control needs the phone app, sir.'); return true; }
     const r = await ncall('volume', {action: act}, 5000);
     await sayText(r.ok ? (r.data && r.data.message ? r.data.message : 'Done, sir.') : (r.error || 'I could not change the volume, sir.'));
     return true;
   }
-  const call = l.match(/^(?:call|phone|dial)\s+(.+)$/);
-  if (call){
-    const raw = call[1].replace(/^the\s+/, '');
-    const digits = raw.replace(/[^\d+]/g, '');
-    if (digits.replace(/\D/g, '').length >= 3){
-      const r = await ncall('dial', {number: digits}, 9000);
-      await sayText(r.ok ? ((r.data && r.data.message) || 'Calling now, sir.') : (r.error || 'I could not start the call, sir.'));
-    } else {
-      await sayText("I can call phone numbers, sir. Give me the number, or make a shortcut for " + raw + ' and ask me to run it.');
-    }
-    return true;
-  }
-  const msg = l.match(/^(?:text|sms|message|send (?:a )?(?:text|message)(?: to)?)\s+(.+)$/);
-  if (msg){
-    const body0 = msg[1];
-    const num = body0.match(/(\+?\d[\d\s\-()]{4,}\d)/);
-    if (num){
-      const number = num[1].replace(/[^\d+]/g, '');
-      const rest = body0.slice(num.index + num[1].length).replace(/^[\s,:]+/, '').replace(/^(saying|that|about|with|to say)\s+/i, '').trim();
-      if (!NATIVE){ await sayText('Messages need the phone app, sir.'); return true; }
-      const r = await ncall('sms', {number: number, body: rest}, 7000);
-      await sayText(r.ok ? (rest ? 'Message ready, sir. Press send.' : 'Message ready, sir.') : (r.error || 'I could not open messages, sir.'));
-    } else {
-      await sayText('Give me the phone number to message, sir.');
-    }
-    return true;
+  // "call me when..." is a job, not a phone number
+  const call = l.match(/^(?:call|phone|dial)\s+(?!me\b)(.+)$/);
+  if (call && !S.hello.canAsk){
+    const r = await runTool('call', {who: call[1].replace(/^(the|my)\s+/, '')});
+    await sayText(r.message); return true;
   }
   const sc = l.match(/^(?:run|start|open|trigger)\s+(?:my\s+)?shortcut\s+(.+)$/);
   if (sc){
@@ -274,7 +261,7 @@ async function localIntent(text){
     await sayText(r.ok ? 'Running your shortcut, sir.' : (r.error || 'Shortcuts are only on iPhone, iPad and Mac, sir.'));
     return true;
   }
-  if (/^(open|launch|start)\s+(.+)$/.test(l) && !/\bon (my |the )?(pc|computer|laptop)\b/.test(l)){
+  if (/^(open|launch|start)\s+(.+)$/.test(l) && !/\b(and|then)\b/.test(l) && !/\bon (my |the )?(pc|computer|laptop)\b/.test(l)){
     const app = text.replace(/^(open|launch|start)\s+/i, '').replace(/\s+on (my|the) phone$/i, '').trim();
     const r = await ncall('openApp', {name: app}, 6000);
     if (r.ok){
@@ -285,7 +272,6 @@ async function localIntent(text){
     if (!(S.token && S.base)){ await sayText(r.error || ("I can't open " + app + ' on your phone, sir.')); return true; }
     // paired: fall through and let the PC try (for example "open blender" or "open notepad")
   }
-  if (/^(type|keyboard|write)$/.test(l)){ openType(); return true; }
   return false;
 }
 
@@ -314,42 +300,8 @@ async function flushAnnouncements(){
 }
 
 /* ---------------------------------------------------------------------
-   the brain: linked computer first, free public AI when standalone
+   the brain: linked computer first, the device's own agent (agent.js) when standalone
    --------------------------------------------------------------------- */
-const FREE_SYSTEM = "You are JARVIS, a calm, witty British AI butler and personal assistant. Address the user as 'sir'. " +
-  "Reply in at most two short spoken sentences. No lists, no markdown, no emoji. Be accurate; if you do not know, say so briefly.";
-
-async function freeAnswer(text){
-  S.hist.push({role: 'user', text: text});
-  if (S.hist.length > 10) S.hist = S.hist.slice(-10);
-  const convo = S.hist.map(m => (m.role === 'user' ? 'User: ' : 'Jarvis: ') + m.text).join('\n');
-  const url = 'https://text.pollinations.ai/' + encodeURIComponent(convo) + '?model=openai&system=' + encodeURIComponent(FREE_SYSTEM);
-  let res;
-  try{
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 50000);
-    try { res = await fetch(url, {signal: ctrl.signal, headers: {'Accept': 'text/plain'}}); }
-    finally { clearTimeout(timer); }
-  }catch(e){
-    S.hist.pop();
-    throw new Error('I cannot reach the free AI service, sir. Check the internet connection.');
-  }
-  if (res.status === 402 || res.status === 429){
-    S.hist.pop();
-    throw new Error('My free AI link is cooling down, sir. The public free service allows one answer every 45 seconds. Try again shortly, or say pair my PC for the full brain.');
-  }
-  if (!res.ok){
-    S.hist.pop();
-    throw new Error('The free AI service answered with error ' + res.status + ', sir.');
-  }
-  let reply = (await res.text()).trim();
-  reply = reply.replace(/^(jarvis|assistant)\s*:\s*/i, '').replace(/^["']|["']$/g, '').trim();
-  if (!reply) reply = 'I did not get a usable answer, sir.';
-  S.hist.push({role: 'assistant', text: reply});
-  S.hist = S.hist.slice(-10);
-  return reply;
-}
-
 async function pcChat(text){
   if (!S.base || !S.token) throw new Error('not linked');
   const ctrl = new AbortController();
@@ -369,12 +321,30 @@ async function pcChat(text){
   }finally{ clearTimeout(timer); }
   if (res.status === 401){
     S.token = ''; S.base = ''; S.online = false; LS.removeItem('jarvis.token'); LS.removeItem('jarvis.base');
-    throw new Error('Your pairing with the computer expired, sir. Say pair my PC to link again.');
+    throw new Error('Your pairing with the computer expired, sir. Say link my computer to pair again.');
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.detail || ('The computer answered with error ' + res.status + ', sir.'));
   S.online = true;
   return String(data.reply || 'Done, sir.');
+}
+
+async function nativeAsk(text){
+  const r = await ncall('ask', {text: text}, 180000);
+  if (!r.ok) throw new Error(r.error || 'I could not reach the computer brain, sir.');
+  const data = r.data || {};
+  return String(data.reply || data || 'Done, sir.');
+}
+
+/* the phone thinks for itself; only jobs that live on the computer go to the computer */
+const PC_JOB = /\b(pc|computer|laptop|desktop|blender|unreal|render(?:s|ing)?|rams?|exe|tasks?|jobs?|claude|code|coding|website|game|downloads?|documents?|folder|files?|browser|video i|watched|powershell|install|call me when)\b/i;
+async function answer(text, alive){
+  if (S.hello.platform === 'android'){ const h = await ncall('hello', {}, 2500); if (h.ok) S.hello.canControl = !!h.data.canControl; }
+  if (S.hello.canAsk) return nativeAsk(text);
+  if (S.token && S.base && S.online && PC_JOB.test(text) && !/\b(on|from) (my |this |the )?phone\b/i.test(text)){
+    try { return await pcChat(text); } catch(e){ if (S.online) throw e; }
+  }
+  return agentAnswer(text, alive);
 }
 
 async function handleCommand(text, typed){
@@ -387,7 +357,7 @@ async function handleCommand(text, typed){
   try{
     const handled = await localIntent(text);
     if (handled) return;
-    const result = (S.token && S.base) ? await pcChat(text) : await freeAnswer(text);
+    const result = await answer(text, () => seq === S.cmdSeq);
     if (seq !== S.cmdSeq) return;           // silenced or replaced while we waited
     await sayText(result);
   }catch(err){
@@ -416,12 +386,13 @@ async function pollOnce(){
     if (res.status === 401){
       S.token = ''; S.base = ''; S.online = false; S.tasksInit = false; S.pcTasks = null; S.pcCmdId = -1;
       LS.removeItem('jarvis.token'); LS.removeItem('jarvis.base');
-      announce('Your pairing with the computer expired, sir. Say pair my PC to link again.');
+      announce('Your pairing with the computer expired, sir. Say link my computer to pair again.');
       return;
     }
     if (!res.ok) return;
     const data = await res.json();
     S.online = true;
+    if (data.confirm && data.confirm.id && data.confirm.id !== S.lastConfirm) answerForPc(data.confirm);
     const tasks = Array.isArray(data.tasks) ? data.tasks : [];
     if (S.tasksInit && S.pcTasks){
       for (const t of tasks){
@@ -440,6 +411,14 @@ async function pollOnce(){
     return;
   }
   phonePoll();
+}
+
+/* the computer needs permission for something: ask here, send the answer back */
+async function answerForPc(q){
+  if (askBox) return;
+  S.lastConfirm = q.id;
+  const ok = await askYesNo('Your computer wants to: ' + q.text + '.');
+  try { await fetch(S.base + '/api/confirm', {method: 'POST', headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + S.token}, body: JSON.stringify({id: q.id, ok})}); } catch(e){}
 }
 
 /* commands sent by JARVIS on the PC to this phone (say, notify, vibrate, open, call, torch, timer) */
@@ -475,6 +454,12 @@ async function runPcCommand(item){
         ripple(.9); haptic('double');
         announce(String(a.text || 'New notification from your computer, sir.'));
         break;
+      case 'call': {
+        const text = String(a.text || 'Your computer is finished, sir.');
+        const r = S.hello.canRing ? await ncall('ring', {text, callId: item.id}, 9000) : {ok: false};
+        if (!r.ok) announce(text);
+        break;
+      }
       case 'vibrate':
         ripple(.6); haptic(String(a.kind || 'double'));
         break;
@@ -523,7 +508,7 @@ async function runPcCommand(item){
     }).catch(() => {});
   }catch(e){}
 }
-setInterval(() => { if (S.booted && S.token && S.base && !S.pairOpen) pollOnce(); }, 5000);
+setInterval(() => { if (S.booted && S.token && S.base) pollOnce(); }, 5000);
 
 /* ---------------------------------------------------------------------
    camera hand gestures
@@ -544,6 +529,7 @@ async function toggleGestures(on){
 
 function onGesture(name){
   if (!S.gestures || !S.booted) return;
+  if (askBox && askBox.open && (name === 'thumb_up' || name === 'thumb_down')){ haptic('success'); askBox.done(name === 'thumb_up'); return; }
   switch (name){
     case 'open_palm':
       ripple(1); haptic('soft');
@@ -574,80 +560,13 @@ function haptic(kind){
 }
 
 /* ---------------------------------------------------------------------
-   pairing overlay + typing fallback
+   QR linking + typing (typing exists only for devices with no speech input at all)
    --------------------------------------------------------------------- */
-function openPair(){
-  if (S.pairOpen) return;
-  S.pairOpen = true;
-  $('pUrl').value = S.base || '';
-  $('pCode').value = '';
-  $('pErr').textContent = '';
-  $('pScan').classList.toggle('hidden', !S.hello.canScan);
-  $('pair').classList.remove('hidden');
-  hear('', 0); clearSay();
-  if (NATIVE) ncall('listen', {on: false});
-  setTimeout(() => { try { (S.base ? $('pCode') : $('pUrl')).focus(); } catch(e){} }, 250);
-}
-function closePair(){
-  S.pairOpen = false;
-  $('pair').classList.add('hidden');
-  if (S.booted && NATIVE) enableListen(true);
-}
-async function pairNow(){
-  $('pErr').textContent = '';
-  let url = $('pUrl').value.trim().replace(/\/+$/, '');
-  const code = $('pCode').value.trim();
-  if (!url){ $('pErr').textContent = 'Type the phone link shown in JARVIS on the PC.'; return; }
-  if (!/^https?:\/\//i.test(url)) url = 'http://' + url;
-  if (!/^\d{6}$/.test(code)){ $('pErr').textContent = 'Type the 6-digit pairing code from the PC.'; return; }
-  $('pGo').disabled = true;
-  try{
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 10000);
-    let res;
-    try{
-      res = await fetch(url + '/api/pair', {
-        method: 'POST', signal: ctrl.signal, headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({code: code, name: S.device || 'Phone'})
-      });
-    }catch(e){
-      throw new Error(e && e.name === 'AbortError' ? 'The computer did not answer. Check the link and Wi-Fi.' : 'Cannot reach that address. Check the link and that JARVIS is running on the PC.');
-    }finally{ clearTimeout(timer); }
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.detail || ('Pairing failed (HTTP ' + res.status + ').'));
-    S.base = url; S.token = data.token || ''; S.online = true; S.tasksInit = false; S.pcTasks = null; S.pcCmdId = -1;
-    LS.setItem('jarvis.base', S.base); LS.setItem('jarvis.token', S.token);
-    closePair();
-    ripple(1.2);
-    await sayText('Linked to your computer, sir.');
-    pollOnce();
-  }catch(e){
-    $('pErr').textContent = e.message || 'Pairing failed.';
-  }finally{ $('pGo').disabled = false; }
-}
-$('pGo').onclick = pairNow;
-$('pCancel').onclick = () => { closePair(); };
-$('pCode').addEventListener('keydown', e => { if (e.key === 'Enter') pairNow(); });
-$('pUrl').addEventListener('keydown', e => { if (e.key === 'Enter') $('pCode').focus(); });
-$('pScan').onclick = async () => {
-  if (!S.hello.canScan){ $('pErr').textContent = 'Scanning is not available on this device. Type the link instead.'; return; }
-  const r = await ncall('scanQr', {}, 5000);
-  if (!r.ok) $('pErr').textContent = r.error || 'Camera is not available.';
-};
-function onQr(text){
-  text = String(text || '').trim();
-  if (!S.pairOpen){ openPair(); }
-  let url = text;
-  let code = '';
-  const m = text.match(/[?&#]pair=(\d{6})/);
-  if (m) code = m[1];
-  const um = text.match(/https?:\/\/[^\s]+/i);
-  if (um) url = um[0].replace(/[?&#]pair=\d{6}$/, '');
-  if (!/^https?:\/\//i.test(url)){ $('pErr').textContent = 'That QR code is not a JARVIS link.'; return; }
-  $('pUrl').value = url.replace(/\/+$/, '');
-  if (code) $('pCode').value = code;
-  $('pErr').textContent = '';
-  if (code){ pairNow(); } else { try { $('pCode').focus(); } catch(e){} }
+async function onQr(text){
+  const code = (String(text).match(/[?&#]pair=(\d{6})/) || [])[1], um = String(text).match(/https?:\/\/[^\s/?#]+/i);
+  if (!code || !um) return sayText('That is not a JARVIS code, sir.');
+  const err = await pairWith(um[0], code);
+  await sayText(err || 'Linked to your computer, sir.');
 }
 
 function openType(){
@@ -697,10 +616,11 @@ async function boot(){
 
   const lines = [
     ['CORE', (hello.platform || 'device') + (hello.device ? ' · ' + hello.device : '')],
-    ['VOICE', hello.canSpeak ? 'neural speech online' : 'text only'],
+    ['VOICE', hello.canSpeak ? 'speech online' : 'text only'],
     ['HEARING', hello.canListen ? 'always listening · wake word ready' : 'type to talk'],
     ['GESTURES', hello.canGestures ? 'camera hand tracking ready' : 'touch only'],
-    ['AI LINK', (S.token && S.base) ? 'computer linked · ' + S.base.replace(/^https?:\/\//, '') : 'free AI standby · no key needed'],
+    ['MIND', hello.canAsk ? 'computer brain · tools ready' : (hello.canThink ? 'on-device model + free AI' : 'on-device agent · free AI')],
+    ['COMPUTER', hello.canAsk ? 'this one' : ((S.token && S.base) ? 'linked' : 'say: link my computer')],
     ['CORE BUILD', 'MARK Ω ' + VERSION]
   ];
   const logEl = $('bLog');
@@ -736,10 +656,11 @@ async function boot(){
   // start listening (native bridge asks for microphone + speech permission itself)
   if (hello.canListen) enableListen(true);
   await sleep(650);
-  let greeting = 'All systems online, sir.';
-  if (!hello.canListen) greeting += ' Speech input is not available, so tap the circle to type.';
-  else if (S.token && S.base) greeting += ' Your computer link is ready. Say Jarvis for anything.';
-  else greeting += ' Say Jarvis for anything. Say pair my PC to link your computer, or just ask me a question.';
+  const hr = new Date().getHours();
+  let greeting = (hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening') + ', sir. All systems are online.';
+  if (!hello.canListen) greeting += ' I cannot hear on this device, so tap the sphere to type.';
+  else if (!LS.getItem('jarvis.met')){ LS.setItem('jarvis.met', '1'); greeting += ' Say Jarvis, then anything you need. Hold the sphere to let me see your hands.'; }
+  shareLink();
   sayText(greeting);
   pollOnce();
 }
