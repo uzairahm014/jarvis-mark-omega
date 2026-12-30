@@ -2,6 +2,11 @@
 
 All notable changes to J.A.R.V.I.S. MARK OMEGA.
 
+## 1.2.1 — 2026-12-30
+
+- Fixed: on iPhone and Mac, JARVIS showed the command but never answered. It now notices when you stop talking.
+- "Yes, sir?" is spoken, and JARVIS says so when an answer needs time.
+
 ## 1.2.0 — 2026-12-30
 
 - The old command centre is removed. The hologram is the only window; closing it quits JARVIS and opens nothing.

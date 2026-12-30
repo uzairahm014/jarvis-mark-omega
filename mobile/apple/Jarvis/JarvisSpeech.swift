@@ -91,6 +91,16 @@ final class JarvisListener {
     private var running = false
     private var gen = 0
     private var restartWork: DispatchWorkItem?
+    private let utterance = UtteranceEnd()
+
+    init() {
+        // The command is complete: pass it on, then start fresh so the next one does not contain this one.
+        utterance.onEnd = { [weak self] text in
+            guard let self = self else { return }
+            self.onText?(text, true)
+            if self.running { self.finished(self.gen) }
+        }
+    }
 
     var onText: ((String, Bool) -> Void)?
     var onLevel: ((Float) -> Void)?
@@ -181,8 +191,14 @@ final class JarvisListener {
                 let isFinal = result?.isFinal ?? false
                 DispatchQueue.main.async {
                     guard self.gen == myGen else { return }
-                    if !text.isEmpty { self.onText?(text, isFinal) }
-                    if error != nil || isFinal { self.finished(myGen) }
+                    if !text.isEmpty {
+                        self.utterance.heard(text)
+                        if !isFinal { self.onText?(text, false) }
+                    }
+                    if error != nil || isFinal {
+                        self.utterance.finish()          // also saves a command cut off by an error
+                        self.finished(myGen)
+                    }
                 }
             }
         } catch {
@@ -193,6 +209,7 @@ final class JarvisListener {
     private func finished(_ myGen: Int) {
         guard myGen == gen else { return }
         gen += 1
+        utterance.reset()
         stopEngine()
         if want { scheduleRestart(0.35) }
     }
@@ -231,6 +248,7 @@ final class JarvisListener {
     func stop() {
         want = false
         gen += 1
+        utterance.reset()
         cancelRestart()
         stopEngine()
     }
@@ -238,6 +256,7 @@ final class JarvisListener {
     /// Pause the microphone while JARVIS speaks so it never transcribes itself.
     func stopForSpeech() {
         gen += 1
+        utterance.reset()
         cancelRestart()
         stopEngine()
     }

@@ -6,7 +6,7 @@
 
 #define MyAppName "J.A.R.V.I.S. MARK OMEGA"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.2.0"
+  #define MyAppVersion "1.2.1"
 #endif
 #ifndef SourceRoot
   #define SourceRoot "..\dist\JARVIS-MARK-OMEGA"

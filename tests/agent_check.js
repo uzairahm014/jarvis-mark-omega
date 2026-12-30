@@ -5,7 +5,7 @@ const calls = [], said = [], store = {};
 let replies = [], requests = [];
 const S = {bootSkip: true, hello: {platform: 'ios', canHttp: true, canListen: true, canRemind: true}, hist: [], token: '', base: '', online: false, booted: true, cmdSeq: 0, speakSeq: 0, timers: [], announcements: [], gestures: false, speaking: false, busy: false};
 const el = () => ({classList: {add(){}, remove(){}, toggle(){}}, style: {}, addEventListener(){}, focus(){}, value: '', appendChild(){}, set innerHTML(v){}, textContent: ''});
-const sb = {console, assert, S, P: {}, NATIVE: true, VERSION: 't', canSpeakJS: false, URL, AbortController, setTimeout: (f, ms) => setTimeout(f, Math.min(ms, 40)), clearTimeout, setInterval(){}, performance, Date, Math, JSON,
+const sb = {console, assert, S, P: {}, NATIVE: true, VERSION: 't', canSpeakJS: false, URL, AbortController, setTimeout: (f, ms) => setTimeout(f, (ms || 0) / 40), clearTimeout, setInterval(){}, performance, Date, Math, JSON,
   sayTimer: 0, hearTimer: 0, awakeTimer: 0, webRec: null, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), sleep: () => new Promise(r => setTimeout(r, 1)),
   LS: {getItem: k => k in store ? store[k] : null, setItem: (k, v) => store[k] = v, removeItem: k => delete store[k]},
   ncall: async (cmd, a) => { calls.push([cmd, a]); if (cmd === 'speak') said.push(a.text); if (cmd === 'hello') return {ok: true, data: S.hello};
@@ -40,6 +40,18 @@ const used = c => calls.filter(x => x[0] === c);
   const p = run("handleCommand('call mum')"); await until(() => run('askBox && askBox.open'));
   assert.strictEqual(used('dial').length, 0); run("answerSpeech('yes', true)"); await p;
   assert.strictEqual(used('dial')[0][1].number, '+447700900123');
+
+  // speech that never gets marked as finished (iPhone, Mac) is still carried out, exactly once
+  replies = []; said.length = 0;
+  run("onStt('Hey', false)"); run("onStt('Hey Jarvis what', false)"); run("onStt('Hey Jarvis what time is it', false)");
+  await until(() => said.some(t => /^It is /.test(t)));
+  run("onStt('Hey Jarvis, what time is it?', true)");           // a late ending from the engine
+  await new Promise(r => setTimeout(r, 120)); assert.strictEqual(said.filter(t => /^It is /.test(t)).length, 1);
+  // saying it again on purpose works again
+  run("onStt('Hey Jarvis what time is it', true)"); await until(() => said.filter(t => /^It is /.test(t)).length === 2);
+  // "Hey Jarvis", a pause, then the command without the name
+  said.length = 0; run("onStt('Hey Jarvis', true)"); await until(() => said.includes('Yes, sir?')); await new Promise(r => setTimeout(r, 20));
+  run("onStt('what day is it', false)"); await until(() => said.some(t => /^Today is /.test(t)));
 
   // several actions in one reply cost one AI request, and files are really written
   replies = [reply('', [['save_file', {name: 'spend.csv', content: 'item,cost\ntea,2'}], ['remember', {fact: 'Usual pizza place is Luigi'}]])]; requests = [];

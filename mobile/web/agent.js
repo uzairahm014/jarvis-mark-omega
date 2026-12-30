@@ -217,6 +217,7 @@ async function think(messages, tools, alive){
     if (!m.wait) return m;
     if (S.hello.canThink){ const l = await localThink(messages, tools); if (l) return l; }
     const until = Date.now() + m.wait;
+    if (m.wait > 8000 && !tries) sayText('My free mind needs ' + Math.ceil(m.wait / 5000) * 5 + ' seconds, sir. I will answer then.');
     while (Date.now() < until && alive()){ hear('NEXT THOUGHT IN ' + Math.ceil((until - Date.now()) / 1000) + 'S', 0); await sleep(400); }
     if (!alive()) return null;
   }

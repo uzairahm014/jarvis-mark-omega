@@ -80,9 +80,25 @@ async function sayText(text, opts){
   if (S.booted){ sayTimer = setTimeout(() => { if (!S.speaking) clearSay(); }, 2800); }
 }
 
-function onStt(text, isFinal){
+let sttTimer = 0, settled = null;
+/* listen for a command without the name for the next few seconds, counted from now */
+function stayAwake(){
+  S.awake = true; S.awakeAt = performance.now(); S.phase = 'listening';
+  clearTimeout(awakeTimer);
+  awakeTimer = setTimeout(() => { if (S.awake && !S.busy){ S.awake = false; S.phase = S.speaking ? 'speaking' : 'idle'; } }, 9500);
+}
+function onStt(text, isFinal, own){
   text = String(text || '').trim();
   if (!text || S.typeOpen || !S.booted) return;
+  // Some speech engines never say that a sentence is finished. When the words stop changing, it is.
+  clearTimeout(sttTimer);
+  const words = text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  if (!isFinal) sttTimer = setTimeout(() => { settled = {words, at: performance.now()}; onStt(text, true, true); }, 2600);
+  else if (!own){
+    const late = settled && settled.words === words && performance.now() - settled.at < 5000;
+    settled = null;
+    if (late) return;                                  // the engine's own ending came after ours: already done
+  }
   if (answerSpeech(text, isFinal)) return;
   if (promptBox){
     hear(text.toUpperCase(), 0);
@@ -103,14 +119,14 @@ function onStt(text, isFinal){
       if (isFinal){ S.awake = false; clearTimeout(awakeTimer); handleCommand(w.rest); }
     } else {
       S.phase = 'listening';
-      if (isFinal){ hear('', 0); setSay('Yes, sir?', 2400); }
+      if (isFinal){ hear('', 0); if (S.hello.canAsk) setSay('Yes, sir?', 2400); else sayText('Yes, sir?').then(stayAwake); }
     }
     return;
   }
   if (S.awake){
     if (performance.now() - S.awakeAt > 10000){ S.awake = false; return; }
     hear(text.toUpperCase(), 0);
-    S.phase = 'listening';
+    stayAwake();
     if (isFinal){
       S.awake = false; clearTimeout(awakeTimer);
       handleCommand(text);
@@ -354,6 +370,8 @@ async function handleCommand(text, typed){
   S.awake = false; clearTimeout(awakeTimer);
   const seq = ++S.cmdSeq;
   S.busy = true; S.phase = 'thinking'; ripple(.8); haptic('soft');
+  // never leave the user in silence: say so when an answer takes a while
+  const soon = setTimeout(() => { if (seq === S.cmdSeq && !S.speaking && !askBox) sayText('One moment, sir.'); }, 3500);
   try{
     const handled = await localIntent(text);
     if (handled) return;
@@ -363,6 +381,7 @@ async function handleCommand(text, typed){
   }catch(err){
     if (seq === S.cmdSeq) await sayText((err && err.message) ? err.message : 'Something went wrong, sir.');
   }finally{
+    clearTimeout(soon);
     if (seq === S.cmdSeq){
       S.busy = false;
       S.phase = S.speaking ? 'speaking' : (S.awake ? 'listening' : 'idle');

@@ -229,6 +229,11 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      - name: Check that a spoken command ends when the user stops talking
+        run: |
+          swiftc -o /tmp/speech-check mobile/apple/Jarvis/UtteranceEnd.swift mobile/apple/Tests/main.swift
+          /tmp/speech-check
+
       # Builds the Mac app and signs it ad-hoc, so macOS runs it after the download is allowed.
       - name: Build the Mac app (unsigned, ad-hoc signed)
         working-directory: mobile/macos

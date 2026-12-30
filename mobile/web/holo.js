@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const VERSION = "1.2.0";
+const VERSION = "1.2.1";
 
 /* ---------------------------------------------------------------------
    JS <-> native bridge
